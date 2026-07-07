@@ -36,14 +36,14 @@ import/export). TYPEmd does something different and closer to
 - Raw syntax (`#`, `**`, `` ` ``) is revealed only when the cursor enters the
   region, so you can always edit the raw markdown.
 
-| Goal                          | How TYPEmd achieves it                                   |
-| ----------------------------- | -------------------------------------------------------- |
-| Never lose user data          | The raw markdown string is the **single source of truth**. Round-tripping is lossless by construction. |
-| Drop-in                       | Turn a `<textarea>` into an editor with one call — existing forms keep working. |
-| Framework-agnostic            | No React/Vue/Svelte. Plain DOM + TypeScript.             |
-| Themeable                     | All visuals via CSS variables.                           |
-| Extensible                    | Core is small; tables, math, highlight are plugins.      |
-| No editor dependency          | Built from scratch on `contentEditable` + `beforeinput`. |
+| Goal                 | How TYPEmd achieves it                                                                                 |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| Never lose user data | The raw markdown string is the **single source of truth**. Round-tripping is lossless by construction. |
+| Drop-in              | Turn a `<textarea>` into an editor with one call — existing forms keep working.                        |
+| Framework-agnostic   | No React/Vue/Svelte. Plain DOM + TypeScript.                                                           |
+| Themeable            | All visuals via CSS variables.                                                                         |
+| Extensible           | Core is small; tables, math, highlight are plugins.                                                    |
+| No editor dependency | Built from scratch on `contentEditable` + `beforeinput`.                                               |
 
 See the [architectural rationale](./docs/SPEC.md#2-core-architectural-decision)
 for why text-as-source-of-truth was chosen over a rich-AST model.
@@ -73,7 +73,8 @@ A UMD build will also be available for direct `<script>` inclusion.
 ### Turn a `<textarea>` into a live editor
 
 ```html
-<textarea id="note"># Hello world
+<textarea id="note">
+# Hello world
 
 Type **here** and watch it render.</textarea>
 
@@ -100,7 +101,7 @@ const editor = new Typemd(document.querySelector('#editor'), {
   extensions: [], // [Typemd.tables(), Typemd.math(), ...] (later)
 })
 
-editor.getValue()   // → markdown string
+editor.getValue() // → markdown string
 editor.setValue('# New content')
 editor.destroy()
 ```
@@ -128,10 +129,7 @@ class Typemd {
 }
 
 namespace Typemd {
-  export function mount(
-    selector: string | HTMLElement,
-    opts?: TypemdOptions
-  ): Typemd
+  export function mount(selector: string | HTMLElement, opts?: TypemdOptions): Typemd
 }
 ```
 
@@ -165,13 +163,13 @@ Built-in presets: `light`, `dark`, `auto` (follows `prefers-color-scheme`).
 
 ## Roadmap
 
-| Milestone | Status        | Delivers                                            |
-| --------- | ------------- | --------------------------------------------------- |
-| **M1**    | In design     | Raw-markdown editor with a stable cursor            |
-| **M2**    | Planned       | Obsidian-style live preview (reveal-on-focus)       |
-| **M3**    | Planned       | Undo, clipboard, full `<textarea>` API              |
-| **M4**    | Planned       | Publishable npm package + theming + docs            |
-| **M5**    | Planned       | Extensions: tables, math, syntax highlight, search  |
+| Milestone | Status    | Delivers                                           |
+| --------- | --------- | -------------------------------------------------- |
+| **M1**    | In design | Raw-markdown editor with a stable cursor           |
+| **M2**    | Planned   | Obsidian-style live preview (reveal-on-focus)      |
+| **M3**    | Planned   | Undo, clipboard, full `<textarea>` API             |
+| **M4**    | Planned   | Publishable npm package + theming + docs           |
+| **M5**    | Planned   | Extensions: tables, math, syntax highlight, search |
 
 See the [full phase-by-phase plan](./docs/IMPLEMENTATION.md).
 
@@ -196,9 +194,9 @@ breakdown: [`docs/SPEC.md`](./docs/SPEC.md).
 
 ## Documentation
 
-- [**Specification**](./docs/SPEC.md) — the *what*: architecture, data models,
+- [**Specification**](./docs/SPEC.md) — the _what_: architecture, data models,
   every subsystem.
-- [**Implementation Plan**](./docs/IMPLEMENTATION.md) — the *how/when*: tech
+- [**Implementation Plan**](./docs/IMPLEMENTATION.md) — the _how/when_: tech
   stack, project layout, phased roadmap, risk register, testing strategy.
 
 ---

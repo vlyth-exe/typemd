@@ -4,26 +4,26 @@ Companion to [`SPEC.md`](./SPEC.md). This document covers **how and when** to
 build TYPEmd: tech stack, project layout, a phased roadmap with concrete
 deliverables and acceptance criteria, a risk register, and a testing strategy.
 
-| Field   | Value                 |
-| ------- | --------------------- |
-| Version | 0.1.0 (draft)         |
-| Status  | Pre-implementation    |
+| Field   | Value              |
+| ------- | ------------------ |
+| Version | 0.1.0 (draft)      |
+| Status  | Pre-implementation |
 
 ---
 
 ## 1. Tech Stack
 
-| Concern            | Choice                                   | Why                                          |
-| ------------------ | ---------------------------------------- | -------------------------------------------- |
-| Language           | TypeScript (strict)                      | Library consumers expect types               |
-| Build              | Vite (library mode)                      | Fast DX, ESM+UMD+d.ts, trivial config        |
-| Type decl bundler  | `tsc` / vite-plugin-dts                  | Emit `.d.ts`                                 |
-| Testing            | Vitest + jsdom + Playwright (e2e)        | Unit on DOM, e2e for real input              |
-| Lint/format        | ESLint + Prettier                        | Convention                                   |
-| Markdown tokenizer | hand-written (v0.1) → markdown-it (v0.2) | Learn first, then adopt for correctness      |
-| Package manager    | pnpm                                     | Fast, disk-efficient, good monorepo story    |
-| Commit convention  | Conventional Commits                     | Enables changelog/release automation         |
-| Release            | Changesets                               | Library versioning + changelog               |
+| Concern            | Choice                                   | Why                                       |
+| ------------------ | ---------------------------------------- | ----------------------------------------- |
+| Language           | TypeScript (strict)                      | Library consumers expect types            |
+| Build              | Vite (library mode)                      | Fast DX, ESM+UMD+d.ts, trivial config     |
+| Type decl bundler  | `tsc` / vite-plugin-dts                  | Emit `.d.ts`                              |
+| Testing            | Vitest + jsdom + Playwright (e2e)        | Unit on DOM, e2e for real input           |
+| Lint/format        | ESLint + Prettier                        | Convention                                |
+| Markdown tokenizer | hand-written (v0.1) → markdown-it (v0.2) | Learn first, then adopt for correctness   |
+| Package manager    | pnpm                                     | Fast, disk-efficient, good monorepo story |
+| Commit convention  | Conventional Commits                     | Enables changelog/release automation      |
+| Release            | Changesets                               | Library versioning + changelog            |
 
 **Deliberate non-dependencies:** React/Vue/Svelte (framework-agnostic),
 ProseMirror/Lexical/Slate (we are building the core from scratch), a CSS
@@ -106,9 +106,10 @@ Phases are ordered so that **each milestone is independently shippable and
 testable.** Do not skip the ordering — Phase 2 is the foundation everything
 else depends on.
 
-### Phase 0 — Project Scaffold  *(≈ 0.5 day)*
+### Phase 0 — Project Scaffold _(≈ 0.5 day)_
 
 **Deliverables**
+
 - pnpm workspace, `packages/core` with TS strict + Vite.
 - `playground/index.html` with a textarea and a div demo target.
 - ESLint + Prettier + Vitest config.
@@ -116,17 +117,19 @@ else depends on.
 - CI placeholder (lint + typecheck + test on push).
 
 **Acceptance**
+
 - `pnpm dev` opens the playground.
 - `pnpm typecheck`, `pnpm lint`, `pnpm test` all pass (empty suite).
 
 ---
 
-### Phase 1 — Input Spike  *(≈ 1–2 days)*
+### Phase 1 — Input Spike _(≈ 1–2 days)_
 
 **Goal:** prove the controlled-`contentEditable` loop intercepts every input
-and keeps an internal `text` string correct — *before* any rendering.
+and keeps an internal `text` string correct — _before_ any rendering.
 
 **Deliverables**
+
 - `surface.ts`: contentEditable div, `beforeinput` handler with
   `preventDefault` on all inputTypes.
 - `input.ts`: dispatch table mapping `inputType` → text mutation.
@@ -136,6 +139,7 @@ and keeps an internal `text` string correct — *before* any rendering.
 - No rendering, no cursor management — just prove text stays correct.
 
 **Acceptance**
+
 - Typing, deleting (char/word), Enter, paste all update `text` correctly.
 - Typing with an IME (test Japanese hiragana) produces correct `text`.
 - The browser DOM never diverges into random `<div>`/`<br>` soup (it stays
@@ -145,11 +149,12 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ---
 
-### Phase 2 — Tokenizer + Naive Render + Selection Survival  *(≈ 3–5 days)*
+### Phase 2 — Tokenizer + Naive Render + Selection Survival _(≈ 3–5 days)_
 
 > This is the make-or-break milestone. If this works, the project is viable.
 
 **Deliverables**
+
 - Hand-written tokenizer (`block.ts`, `inline.ts`) for: headings, paragraphs,
   strong, em, inline code, links, images, blockquote, HR, bullet/ordered
   lists, fenced code. All tokens carry `[start, end)`.
@@ -162,6 +167,7 @@ and keeps an internal `text` string correct — *before* any rendering.
   restore selection.
 
 **Acceptance**
+
 - Type into the editor; cursor stays where expected (no jump to start).
 - Click to place cursor anywhere; it lands correctly.
 - Arrow keys move through the document sensibly.
@@ -173,11 +179,12 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ---
 
-### Phase 3 — Static Decorations  *(≈ 2–3 days)*
+### Phase 3 — Static Decorations _(≈ 2–3 days)_
 
 **Goal:** render markdown as rich text (always-on; no reveal-on-focus yet).
 
 **Deliverables**
+
 - `decorator.ts`: tokens → `Decoration[]`.
 - Renderer applies decorations: `#` → heading block, `**x**` → `<strong>`,
   `` `x` `` → `<code>`, links → `<a>`, etc. Marker chars hidden when rendered.
@@ -185,6 +192,7 @@ and keeps an internal `text` string correct — *before* any rendering.
 - Position map updated to account for hidden spans + sentinels.
 
 **Acceptance**
+
 - Document visibly renders as rich markdown.
 - Cursor still survives renders and lands in legal positions.
 - Editing inside a rendered region still mutates `text` correctly (markers
@@ -193,11 +201,12 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ---
 
-### Phase 4 — Reveal-on-Focus (Obsidian feel)  *(≈ 3–5 days)*
+### Phase 4 — Reveal-on-Focus (Obsidian feel) _(≈ 3–5 days)_
 
 **Goal:** the signature mechanic. Rich when cursor is away; raw when near.
 
 **Deliverables**
+
 - `reveal.ts`: per-token decision based on whether the selection intersects /
   is adjacent to the token's range.
 - Decorator becomes selection-aware; re-runs on selection change (not just
@@ -207,25 +216,28 @@ and keeps an internal `text` string correct — *before* any rendering.
 - Focus-adjacency so the cursor never lands inside a hidden span.
 
 **Acceptance**
+
 - `# Heading` renders as a heading; cursor on that line shows `# Heading` with
   `#` dimmed.
 - Same for `**bold**`, `` `code` ``, links.
 - Moving the cursor smoothly transitions rich ↔ raw without cursor loss.
 - Selecting across a boundary partially reveals.
 
-**Exit criterion:** it *feels* like Obsidian's live preview.
+**Exit criterion:** it _feels_ like Obsidian's live preview.
 
 ---
 
-### Phase 5 — Commands, Clipboard, History  *(≈ 2–3 days)*
+### Phase 5 — Commands, Clipboard, History _(≈ 2–3 days)_
 
 **Deliverables**
+
 - Keybindings: Tab/Shift+Tab indent, Enter-in-list continuation, Cmd+B/I/K.
 - Inline format toggles operate on raw text (insert/remove markers).
 - Clipboard: copy emits plain markdown (+ HTML secondary); paste inserts raw.
 - Undo/redo: snapshot-based history with coalescing; selection in snapshots.
 
 **Acceptance**
+
 - Cmd+B wraps/removes `**` around selection.
 - Tab indents a line; Enter continues/exits lists.
 - Copy from editor, paste into a plain `.md` file → valid markdown.
@@ -233,9 +245,10 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ---
 
-### Phase 6 — Public API & `<textarea>` Mounting  *(≈ 1–2 days)*
+### Phase 6 — Public API & `<textarea>` Mounting _(≈ 1–2 days)_
 
 **Deliverables**
+
 - `Typemd` class + `Typemd.mount()` per spec §13.
 - `<textarea>` mode: read value, hide textarea, sync `.value` on change,
   restore on destroy.
@@ -244,6 +257,7 @@ and keeps an internal `text` string correct — *before* any rendering.
 - `readOnly`, `placeholder`.
 
 **Acceptance**
+
 - `Typemd.mount('#ta')` turns a textarea into an editor; submitting the parent
   `<form>` sends the current markdown.
 - `editor.getValue()/setValue()` round-trip.
@@ -251,9 +265,10 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ---
 
-### Phase 7 — Packaging, Theming, Docs  *(≈ 2 days)*
+### Phase 7 — Packaging, Theming, Docs _(≈ 2 days)_
 
 **Deliverables**
+
 - Vite library build: ESM + UMD + `.d.ts`.
 - `typemd.css` with full CSS-variable theming; light/dark/auto presets.
 - `README.md` with quick start + API reference.
@@ -261,13 +276,14 @@ and keeps an internal `text` string correct — *before* any rendering.
 - npm publish (private/preview first).
 
 **Acceptance**
+
 - `pnpm build` produces `dist/` with types.
 - Consuming in a fresh Vite project via `npm link` works.
 - Theme switch in playground flips light/dark via CSS variables only.
 
 ---
 
-### Phase 8 — Extensions & Hardening  *(ongoing)*
+### Phase 8 — Extensions & Hardening _(ongoing)_
 
 - `markdown-it` tokenizer adoption (replace hand-written, keep Token shape).
 - Incremental tokenizer + reconciler for large docs.
@@ -281,17 +297,17 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ## 4. Risk Register
 
-| # | Risk                                         | Likelihood | Impact | Mitigation                                                                  |
-| - | -------------------------------------------- | :--------: | :----: | --------------------------------------------------------------------------- |
-| 1 | Position mapping bugs corrupt cursor         |    High    |  High  | Build it in Phase 2; heavy unit tests + e2e typing scenarios                |
-| 2 | Selection lost across re-renders             |    High    |  High  | Mandatory save/restore from Phase 2; dedicated test suite                   |
-| 3 | IME composition breaks CJK input             |   Medium   |  High  | Dedicated composition state machine in Phase 1; test with real IME          |
-| 4 | Hidden spans make cursor positions illegal   |    High    | Medium | Zero-width sentinels + focus-adjacency reveal rule                          |
-| 5 | Round-trip data loss                         |     Low    | Critical | Text-as-source-of-truth model guarantees it by construction                 |
-| 6 | Performance collapse on large docs           |   Medium   | Medium | Naive renderer first (correct); incremental deferred with benchmarks        |
-| 7 | UTF-16 vs code-point offset confusion (emoji)|   Medium   | Medium | Pick UTF-16 code units project-wide; enforce in `string` helpers + tests    |
-| 8 | `beforeinput` browser inconsistencies        |     Low    | Medium | e2e matrix across Chrome/Firefox/Safari; inputType fallback table           |
-| 9 | Scope creep (too many features in v0.1)      |   Medium   | Medium | Strict feature matrix (§17); extensions are post-v0.1                      |
+| #   | Risk                                          | Likelihood |  Impact  | Mitigation                                                               |
+| --- | --------------------------------------------- | :--------: | :------: | ------------------------------------------------------------------------ |
+| 1   | Position mapping bugs corrupt cursor          |    High    |   High   | Build it in Phase 2; heavy unit tests + e2e typing scenarios             |
+| 2   | Selection lost across re-renders              |    High    |   High   | Mandatory save/restore from Phase 2; dedicated test suite                |
+| 3   | IME composition breaks CJK input              |   Medium   |   High   | Dedicated composition state machine in Phase 1; test with real IME       |
+| 4   | Hidden spans make cursor positions illegal    |    High    |  Medium  | Zero-width sentinels + focus-adjacency reveal rule                       |
+| 5   | Round-trip data loss                          |    Low     | Critical | Text-as-source-of-truth model guarantees it by construction              |
+| 6   | Performance collapse on large docs            |   Medium   |  Medium  | Naive renderer first (correct); incremental deferred with benchmarks     |
+| 7   | UTF-16 vs code-point offset confusion (emoji) |   Medium   |  Medium  | Pick UTF-16 code units project-wide; enforce in `string` helpers + tests |
+| 8   | `beforeinput` browser inconsistencies         |    Low     |  Medium  | e2e matrix across Chrome/Firefox/Safari; inputType fallback table        |
+| 9   | Scope creep (too many features in v0.1)       |   Medium   |  Medium  | Strict feature matrix (§17); extensions are post-v0.1                    |
 
 ---
 
@@ -299,13 +315,13 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ### 5.1 Layers
 
-| Layer    | Tool        | What it covers                                          |
-| -------- | ----------- | ------------------------------------------------------- |
-| Unit     | Vitest      | Tokenizer output + offsets, position map math, history  |
-| DOM      | Vitest+jsdom| Render output, selection save/restore, decorations      |
-| E2E      | Playwright  | Real typing/IME/clipboard in real browsers              |
-| Visual   | (manual/Playwright screenshots) | Reveal-on-focus transitions             |
-| Perf     | Vitest bench| Keystroke latency vs document size                      |
+| Layer  | Tool                            | What it covers                                         |
+| ------ | ------------------------------- | ------------------------------------------------------ |
+| Unit   | Vitest                          | Tokenizer output + offsets, position map math, history |
+| DOM    | Vitest+jsdom                    | Render output, selection save/restore, decorations     |
+| E2E    | Playwright                      | Real typing/IME/clipboard in real browsers             |
+| Visual | (manual/Playwright screenshots) | Reveal-on-focus transitions                            |
+| Perf   | Vitest bench                    | Keystroke latency vs document size                     |
 
 ### 5.2 Critical test categories
 
@@ -330,13 +346,13 @@ and keeps an internal `text` string correct — *before* any rendering.
 
 ## 6. Milestones (shippable)
 
-| Milestone | Phases    | What you can show                            |
-| --------- | --------- | -------------------------------------------- |
-| **M1**    | 0–2       | Raw-markdown editor with a stable cursor     |
-| **M2**    | 3–4       | Obsidian-style live preview                  |
-| **M3**    | 5–6       | Usable library: undo, clipboard, textarea API|
-| **M4**    | 7         | Publishable npm package + theming + docs     |
-| **M5**    | 8         | Extensible platform (tables, math, etc.)     |
+| Milestone | Phases | What you can show                             |
+| --------- | ------ | --------------------------------------------- |
+| **M1**    | 0–2    | Raw-markdown editor with a stable cursor      |
+| **M2**    | 3–4    | Obsidian-style live preview                   |
+| **M3**    | 5–6    | Usable library: undo, clipboard, textarea API |
+| **M4**    | 7      | Publishable npm package + theming + docs      |
+| **M5**    | 8      | Extensible platform (tables, math, etc.)      |
 
 **M1 is the most important milestone.** Everything before it is risk reduction;
 everything after it is feature accrual on a proven core.

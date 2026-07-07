@@ -1,12 +1,12 @@
 # TYPEmd — Technical Specification
 
-| Field     | Value                              |
-| --------- | ---------------------------------- |
-| Project   | TYPEmd                             |
-| Version   | 0.1.0 (draft)                      |
-| Status    | Pre-implementation                 |
-| Type      | Browser JS/TS library (framework)  |
-| License   | TBD                                |
+| Field   | Value                             |
+| ------- | --------------------------------- |
+| Project | TYPEmd                            |
+| Version | 0.1.0 (draft)                     |
+| Status  | Pre-implementation                |
+| Type    | Browser JS/TS library (framework) |
+| License | TBD                               |
 
 ---
 
@@ -16,7 +16,7 @@ TYPEmd is a dependency-light JavaScript/TypeScript library that converts
 ordinary `<div>` or `<textarea>` elements into **live, Obsidian-style markdown
 editors**.
 
-"Live" means markdown is rendered inline as rich text *as the user types* —
+"Live" means markdown is rendered inline as rich text _as the user types_ —
 `# Hello` visually becomes a large heading, `**bold**` renders bold — and the
 raw syntax is revealed only when the cursor enters the affected region. This is
 **not** a split-pane (source | preview) editor.
@@ -60,7 +60,7 @@ out. **Risk:** lossy round-trips; unknown constructs get dropped or altered.
 ### Option B — Raw text as source of truth + decorations (Obsidian-style) ✅
 
 The markdown string is **never transformed** by the editor. The editor only
-*overlays visual decorations* on spans of the raw text, and reveals the raw
+_overlays visual decorations_ on spans of the raw text, and reveals the raw
 syntax when the cursor is near. Because the text is immutable from the
 renderer's perspective, **round-tripping is lossless by construction.**
 
@@ -103,16 +103,19 @@ it and are **disposable** — they can always be rebuilt from the text.
 text: string
 
 /** A range of characters in `text`. Half-open: [start, end). */
-interface Range { start: number; end: number }
+interface Range {
+  start: number
+  end: number
+}
 
 /** A lexer token with source offsets. */
 interface Token {
   type: TokenType
   start: number
   end: number
-  level?: number        // heading level, list depth, etc.
-  marker?: string       // the literal syntax, e.g. "**", "# "
-  children?: Token[]    // nested inline marks
+  level?: number // heading level, list depth, etc.
+  marker?: string // the literal syntax, e.g. "**", "# "
+  children?: Token[] // nested inline marks
 }
 
 type TokenType =
@@ -142,12 +145,12 @@ interface Decoration {
 }
 
 type DecorationKind =
-  | 'hide'            // do not render the characters (e.g. marker chars)
-  | 'dim'             // render faintly (raw-syntax-on-focus)
+  | 'hide' // do not render the characters (e.g. marker chars)
+  | 'dim' // render faintly (raw-syntax-on-focus)
   | 'bold'
   | 'italic'
-  | 'mono'            // inline code
-  | 'block-heading'   // promote to heading block style
+  | 'mono' // inline code
+  | 'block-heading' // promote to heading block style
   | 'link'
   | 'code-block'
   | 'quote'
@@ -158,17 +161,17 @@ type Pos = number
 /** Editor selection expressed in source positions. */
 interface EditorSelection {
   anchor: Pos
-  head: Pos    // alias: focus
+  head: Pos // alias: focus
 }
 ```
 
 ### 4.2 Block vs inline structure
 
 Although the source of truth is flat text, the renderer groups tokens into
-**blocks** (separated by `\n\n` or block-level markers like `#`, ```` ``` ````,
+**blocks** (separated by `\n\n` or block-level markers like `#`, ` ``` `,
 `>`) and **inline** content within blocks. The tokenizer emits a flat token
 stream; a second pass groups it into a block tree purely for rendering
-convenience. The block tree is *always* derivable from tokens and is never
+convenience. The block tree is _always_ derivable from tokens and is never
 authoritative.
 
 ### 4.3 Line model
@@ -211,27 +214,48 @@ emitted as `text` tokens. The document always renders.
 ## 6. Editing Surface
 
 A controlled `contentEditable`. **The browser is never allowed to mutate the
-DOM.** TYPEmd owns the DOM; the browser only reports *intent*.
+DOM.** TYPEmd owns the DOM; the browser only reports _intent_.
 
 ### 6.1 The `beforeinput` contract
 
 ```ts
 surface.addEventListener('beforeinput', (e: InputEvent) => {
-  e.preventDefault()                       // browser never touches the DOM
-  const target = e.getTargetRanges()[0]    // StaticRange of intended edit
-  const { start, end } = domRangeToPos(target)   // -> source offsets
+  e.preventDefault() // browser never touches the DOM
+  const target = e.getTargetRanges()[0] // StaticRange of intended edit
+  const { start, end } = domRangeToPos(target) // -> source offsets
   switch (e.inputType) {
-    case 'insertText':           applyEdit(start, end, e.data ?? ''); break
-    case 'insertReplacementText': applyEdit(start, end, e.data ?? ''); break
-    case 'insertParagraph':      applyEdit(start, end, '\n'); break
-    case 'insertLineBreak':      applyEdit(start, end, '\n'); break
-    case 'deleteContentBackward': applyEdit(start, max(0, start - 1), ''); break
-    case 'deleteContentForward':  applyEdit(start, start + 1, ''); break
-    case 'deleteWordBackward':    applyEdit(start, wordBoundaryBack(start), ''); break
-    case 'deleteWordForward':     applyEdit(start, wordBoundaryFwd(start), ''); break
-    case 'insertFromPaste':       handlePaste(start, end, e); break
-    case 'insertFromDrop':        handleDrop(start, end, e); break
-    default: /* log + ignore */ break
+    case 'insertText':
+      applyEdit(start, end, e.data ?? '')
+      break
+    case 'insertReplacementText':
+      applyEdit(start, end, e.data ?? '')
+      break
+    case 'insertParagraph':
+      applyEdit(start, end, '\n')
+      break
+    case 'insertLineBreak':
+      applyEdit(start, end, '\n')
+      break
+    case 'deleteContentBackward':
+      applyEdit(start, max(0, start - 1), '')
+      break
+    case 'deleteContentForward':
+      applyEdit(start, start + 1, '')
+      break
+    case 'deleteWordBackward':
+      applyEdit(start, wordBoundaryBack(start), '')
+      break
+    case 'deleteWordForward':
+      applyEdit(start, wordBoundaryFwd(start), '')
+      break
+    case 'insertFromPaste':
+      handlePaste(start, end, e)
+      break
+    case 'insertFromDrop':
+      handleDrop(start, end, e)
+      break
+    default:
+      /* log + ignore */ break
   }
 })
 ```
@@ -242,7 +266,7 @@ surface.addEventListener('beforeinput', (e: InputEvent) => {
 
 Once a `contentEditable` mutates, the browser inserts arbitrary `<div>`,
 `<br>`, `<b>`, normalizes whitespace, and auto-corrects. Recovering intent
-from that is intractable. `beforeinput` reports intent *before* mutation and
+from that is intractable. `beforeinput` reports intent _before_ mutation and
 is `preventDefault`-able. This is the same primitive ProseMirror and Lexical
 rely on.
 
@@ -300,7 +324,7 @@ interface PositionMap {
 interface MapEntry {
   pos: number
   node: Node
-  offset: number          // text-node char offset, or child index in element
+  offset: number // text-node char offset, or child index in element
   /** true if this position is currently selectable (not inside a hidden span). */
   selectable: boolean
 }
@@ -358,21 +382,21 @@ decorator computes `Decoration[]`.
 
 ### 9.1 The reveal-on-focus rule
 
-A token is rendered **rich** when the selection is *outside* it, and **raw**
-(dimmed syntax) when the selection is *inside or adjacent* to it.
+A token is rendered **rich** when the selection is _outside_ it, and **raw**
+(dimmed syntax) when the selection is _inside or adjacent_ to it.
 
-| Construct        | Selection elsewhere (rich)         | Selection inside (raw)            |
-| ---------------- | ---------------------------------- | --------------------------------- |
-| `# Heading`      | `<h1>` with `# ` hidden            | `# Heading` with `#` dimmed       |
-| `**bold**`       | `<strong>bold</strong>`            | `**bold**` with `*` dimmed        |
-| `` `code` ``     | `<code>code</code>`                | `` `code` `` with `` ` `` dimmed  |
-| `[x](u)`         | `<a>text</a>`                      | `[text](url)` raw, dimmed         |
-| code fence       | `<pre><code>…</code></pre>`        | raw ```` ``` ```` + content        |
+| Construct    | Selection elsewhere (rich)  | Selection inside (raw)           |
+| ------------ | --------------------------- | -------------------------------- |
+| `# Heading`  | `<h1>` with `# ` hidden     | `# Heading` with `#` dimmed      |
+| `**bold**`   | `<strong>bold</strong>`     | `**bold**` with `*` dimmed       |
+| `` `code` `` | `<code>code</code>`         | `` `code` `` with `` ` `` dimmed |
+| `[x](u)`     | `<a>text</a>`               | `[text](url)` raw, dimmed        |
+| code fence   | `<pre><code>…</code></pre>` | raw ` ``` ` + content            |
 
 ### 9.2 Focus-adjacency
 
-"Adjacent" includes the token boundary characters, so moving the cursor *into*
-a region flips it to raw *before* the cursor lands on a hidden character —
+"Adjacent" includes the token boundary characters, so moving the cursor _into_
+a region flips it to raw _before_ the cursor lands on a hidden character —
 avoiding the cursor getting trapped in an unselectable hidden span.
 
 ### 9.3 Click-to-edit
@@ -395,8 +419,8 @@ place the cursor at the clicked offset.
 
 ```ts
 interface SelectionController {
-  get(): EditorSelection            // source positions
-  set(sel: EditorSelection): void   // push to DOM
+  get(): EditorSelection // source positions
+  set(sel: EditorSelection): void // push to DOM
   saveBeforeRender(): void
   restoreAfterRender(): void
 }
@@ -413,16 +437,16 @@ except during `beforeinput` target reading and pointer events.
 
 ### 11.1 Keybindings (handled separately from `beforeinput`)
 
-| Key                  | Behavior                                            |
-| -------------------- | --------------------------------------------------- |
-| `Tab` / `Shift+Tab`  | Indent / outdent current line (list or code)        |
-| `Enter` (in list)    | Continue list; empty item exits list                |
-| `Cmd/Ctrl+B`         | Toggle `**...**` around selection                   |
-| `Cmd/Ctrl+I`         | Toggle `*...*` around selection                     |
-| `Cmd/Ctrl+K`         | Insert link template                                |
-| `Cmd/Ctrl+Z`         | Undo                                                |
-| `Cmd/Ctrl+Shift+Z`   | Redo                                                |
-| Arrow keys           | Cross decoration boundaries via position map        |
+| Key                 | Behavior                                     |
+| ------------------- | -------------------------------------------- |
+| `Tab` / `Shift+Tab` | Indent / outdent current line (list or code) |
+| `Enter` (in list)   | Continue list; empty item exits list         |
+| `Cmd/Ctrl+B`        | Toggle `**...**` around selection            |
+| `Cmd/Ctrl+I`        | Toggle `*...*` around selection              |
+| `Cmd/Ctrl+K`        | Insert link template                         |
+| `Cmd/Ctrl+Z`        | Undo                                         |
+| `Cmd/Ctrl+Shift+Z`  | Redo                                         |
+| Arrow keys          | Cross decoration boundaries via position map |
 
 Inline format toggles edit the **raw text** (insert/remove markers), never the
 DOM formatting — because text is the source of truth.
@@ -480,7 +504,7 @@ interface TypemdOptions {
   extensions?: Extension[]
   placeholder?: string
   readOnly?: boolean
-  spellcheck?: boolean         // default false
+  spellcheck?: boolean // default false
   onChange?: (md: string) => void
   onSelectionChange?: (sel: EditorSelection) => void
 }
@@ -578,7 +602,10 @@ Built-in extensions ship separately and are opt-in:
   --typemd-heading-scale: 1.25;
   /* ... */
 }
-.typemd[data-theme="dark"] { --typemd-bg: #1e1e1e; --typemd-fg: #d4d4d4; }
+.typemd[data-theme='dark'] {
+  --typemd-bg: #1e1e1e;
+  --typemd-fg: #d4d4d4;
+}
 ```
 
 ---
@@ -598,23 +625,23 @@ Built-in extensions ship separately and are opt-in:
 
 ## 17. Markdown Feature Support Matrix
 
-| Feature           | v0.1 | v0.2 | Later | Notes                          |
-| ----------------- | :--: | :--: | :---: | ------------------------------ |
-| Headings          |  ✅  |      |       |                                |
-| Paragraphs        |  ✅  |      |       |                                |
-| Bold / Italic     |  ✅  |      |       |                                |
-| Inline code       |  ✅  |      |       |                                |
-| Links / Images    |  ✅  |      |       |                                |
-| Blockquote        |  ✅  |      |       |                                |
-| HR                |  ✅  |      |       |                                |
-| Bullet / Ordered  |  ✅  |      |       | Enter continues; empty exits   |
-| Fenced code       |  ✅  |      |       | highlight is an extension      |
-| Task lists        |      |  ✅  |       | checkbox toggle                |
-| Tables            |      |  ✅  |       | extension                      |
-| Math (KaTeX)      |      |      |  ✅   | extension                      |
-| Syntax highlight  |      |      |  ✅   | Shiki extension                |
-| Footnotes         |      |      |  ✅   |                                |
-| Slash commands    |      |      |  ✅   | extension                      |
+| Feature          | v0.1 | v0.2 | Later | Notes                        |
+| ---------------- | :--: | :--: | :---: | ---------------------------- |
+| Headings         |  ✅  |      |       |                              |
+| Paragraphs       |  ✅  |      |       |                              |
+| Bold / Italic    |  ✅  |      |       |                              |
+| Inline code      |  ✅  |      |       |                              |
+| Links / Images   |  ✅  |      |       |                              |
+| Blockquote       |  ✅  |      |       |                              |
+| HR               |  ✅  |      |       |                              |
+| Bullet / Ordered |  ✅  |      |       | Enter continues; empty exits |
+| Fenced code      |  ✅  |      |       | highlight is an extension    |
+| Task lists       |      |  ✅  |       | checkbox toggle              |
+| Tables           |      |  ✅  |       | extension                    |
+| Math (KaTeX)     |      |      |  ✅   | extension                    |
+| Syntax highlight |      |      |  ✅   | Shiki extension              |
+| Footnotes        |      |      |  ✅   |                              |
+| Slash commands   |      |      |  ✅   | extension                    |
 
 ---
 

@@ -1,0 +1,27 @@
+.typemd {
+  --typemd-bg: #ffffff;
+  --typemd-fg: #1e1e1e;
+  --typemd-accent: #7c3aed;
+  --typemd-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --typemd-radius: 8px;
+  --typemd-padding: 12px 16px;
+
+  background: var(--typemd-bg);
+  color: var(--typemd-fg);
+  font-family: var(--typemd-font-mono);
+  border-radius: var(--typemd-radius);
+  padding: var(--typemd-padding);
+  min-height: 200px;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.typemd[data-theme='dark'] {
+  --typemd-bg: #1e1e1e;
+  --typemd-fg: #d4d4d4;
+}
+
+.typemd[data-theme='auto'] {
+  /* prefers-color-scheme handling arrives with theming phase */
+}

@@ -1,0 +1,37 @@
+{
+  "name": "typemd",
+  "version": "0.1.0",
+  "description": "A from-scratch, framework-agnostic JS library for live, Obsidian-style markdown editors.",
+  "type": "module",
+  "license": "TBD",
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/typemd.umd.js",
+  "module": "./dist/typemd.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/typemd.es.js",
+      "require": "./dist/typemd.umd.js"
+    },
+    "./typemd.css": "./dist/typemd.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0",
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0",
+    "vite-plugin-dts": "^4.0.0",
+    "vite-plugin-static-copy": "^1.0.0",
+    "vitest": "^2.0.0"
+  }
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TYPEmd Playground</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 16px;
+      }
+      h1 {
+        font-size: 1.5rem;
+      }
+      .hint {
+        color: #888;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>TYPEmd Playground</h1>
+    <p class="hint">Phase 0 scaffold — interactive editing lands in Phase 1.</p>
+
+    <h2>From a &lt;textarea&gt;</h2>
+    <textarea id="note">
+# Hello world
+
+Type **here** and watch it render.</textarea>
+
+    <h2>From a &lt;div&gt;</h2>
+    <div id="editor"></div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
