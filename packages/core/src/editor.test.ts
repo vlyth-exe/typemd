@@ -112,6 +112,21 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
+  it('dims markers on the cursor line (reveal-on-focus)', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Hello' })
+
+    // Initial selection is at end of text (position 7), on the heading line.
+    // The # marker should be dimmed, not hidden.
+    const dim = host.querySelector('.typemd-dim')
+    expect(dim).toBeTruthy()
+    expect(dim!.textContent).toBe('# ')
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    editor.destroy()
+  })
+
   it('fires onChange and syncs a host textarea', () => {
     const textarea = document.createElement('textarea')
     textarea.value = ''

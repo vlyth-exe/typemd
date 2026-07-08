@@ -33,25 +33,39 @@ export class PositionMap {
 
   /**
    * Find the DOM caret position for a source offset.
-   * Returns the nearest selectable entry at-or-before `pos` (SPEC §7.2).
+   * Returns the nearest SELECTABLE entry at-or-before `pos` (SPEC §7.2).
+   *
+   * Non-selectable entries (text inside `display:none` hidden spans) are
+   * skipped so the cursor never lands in a position the browser cannot
+   * place the selection. If no selectable entry exists at-or-before `pos`,
+   * we fall forward to the first selectable entry in the map.
    */
   posToDom(pos: number): { node: Node; offset: number } {
     if (this.entries.length === 0) {
       return { node: this.root, offset: 0 }
     }
 
+    // Find the nearest selectable entry at-or-before pos.
     let found: MapEntry | null = null
     for (const entry of this.entries) {
-      if (entry.pos <= pos) found = entry
-      else break
+      if (entry.pos > pos) break
+      if (entry.selectable) found = entry
     }
 
+    // No selectable entry at-or-before pos → fall forward to the first
+    // selectable entry (e.g. pos is before all selectable text).
     if (!found) {
-      const first = this.entries[0]!
-      return { node: first.node, offset: 0 }
+      for (const entry of this.entries) {
+        if (entry.selectable) {
+          found = entry
+          break
+        }
+      }
     }
 
-    const offset = Math.min(pos - found.pos, found.length)
+    if (!found) return { node: this.root, offset: 0 }
+
+    const offset = Math.max(0, Math.min(pos - found.pos, found.length))
     return { node: found.node, offset }
   }
 

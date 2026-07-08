@@ -27,4 +27,96 @@
 
 .typemd[data-theme='auto'] {
   /* prefers-color-scheme handling arrives with theming phase */
+  color: inherit;
+}
+
+/* --- Hidden markers (Phase 3) ----------------------------------------- */
+
+.typemd-hidden {
+  display: none;
+}
+
+/* --- Dimmed markers (reveal-on-focus) --------------------------------- */
+
+.typemd-dim {
+  opacity: 0.4;
+}
+
+/* --- Block-level styling ----------------------------------------------- */
+
+.typemd [data-block='heading'] {
+  font-weight: 700;
+  line-height: 1.3;
+}
+.typemd [data-block='heading'][data-level='1'] {
+  font-size: 1.75em;
+}
+.typemd [data-block='heading'][data-level='2'] {
+  font-size: 1.5em;
+}
+.typemd [data-block='heading'][data-level='3'] {
+  font-size: 1.3em;
+}
+.typemd [data-block='heading'][data-level='4'] {
+  font-size: 1.2em;
+}
+.typemd [data-block='heading'][data-level='5'] {
+  font-size: 1.1em;
+}
+.typemd [data-block='heading'][data-level='6'] {
+  font-size: 1em;
+}
+
+.typemd [data-block='code-block'] {
+  font-family: var(--typemd-font-mono);
+  background: rgba(128, 128, 128, 0.12);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.typemd [data-block='blockquote'] {
+  border-left: 3px solid var(--typemd-accent);
+  padding-left: 12px;
+  opacity: 0.9;
+}
+
+.typemd [data-block='list-item'] {
+  display: inline-block;
+  width: 100%;
+}
+.typemd [data-block='list-item']::before {
+  content: '\2022';
+  display: inline-block;
+  width: 1em;
+  color: var(--typemd-accent);
+}
+
+.typemd [data-block='hr'] {
+  display: inline-block;
+  width: 100%;
+  border-top: 2px solid var(--typemd-accent);
+  color: transparent;
+}
+
+/* --- Inline elements --------------------------------------------------- */
+
+.typemd strong {
+  font-weight: 700;
+}
+
+.typemd em {
+  font-style: italic;
+}
+
+.typemd code {
+  font-family: var(--typemd-font-mono);
+  background: rgba(128, 128, 128, 0.12);
+  border-radius: 3px;
+  padding: 1px 3px;
+}
+
+.typemd a {
+  color: var(--typemd-accent);
+  text-decoration: underline;
+  cursor: pointer;
 }

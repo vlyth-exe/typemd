@@ -9,7 +9,8 @@ import {
   updateComposition,
   type CompositionState,
 } from './surface/composition'
-import { tokenizeBlocks } from './tokenize'
+import { tokenize } from './tokenize'
+import { decorate } from './decorate/decorator'
 
 /**
  * Typemd — a live, Obsidian-style markdown editor.
@@ -69,8 +70,9 @@ export class Typemd {
    * Tokenize, render, and restore selection. Called after every text mutation.
    */
   private update(): void {
-    const blocks = tokenizeBlocks(this.text)
-    this.surface.render(this.text, blocks)
+    const blocks = tokenize(this.text)
+    const decorations = decorate(blocks, this.text, this.selection)
+    this.surface.render(this.text, blocks, decorations)
     this.surface.setSelection(this.selection)
   }
 
@@ -82,6 +84,7 @@ export class Typemd {
     el.addEventListener('compositionstart', this.onCompositionStart)
     el.addEventListener('compositionupdate', this.onCompositionUpdate)
     el.addEventListener('compositionend', this.onCompositionEnd)
+    document.addEventListener('selectionchange', this.onSelectionChange)
   }
 
   private onBeforeInput = (e: InputEvent): void => {
@@ -162,8 +165,29 @@ export class Typemd {
 
   private renderComposition(): void {
     const display = compositionDisplay(this.text, this.composition)
-    const blocks = tokenizeBlocks(display)
-    this.surface.render(display, blocks)
+    const blocks = tokenize(display)
+    const decorations = decorate(blocks, display, this.selection)
+    this.surface.render(display, blocks, decorations)
+  }
+
+  // --- selection ---------------------------------------------------------
+
+  private onSelectionChange = (): void => {
+    if (this.options.readOnly || this.composition.active) return
+
+    // Only react to selections within our editor.
+    const win = this.surface.el.ownerDocument.defaultView
+    if (!win) return
+    const sel = win.getSelection()
+    if (!sel || sel.rangeCount === 0) return
+    if (!this.surface.el.contains(sel.anchorNode)) return
+
+    const newSel = this.surface.getSelection()
+    if (newSel.anchor !== this.selection.anchor || newSel.head !== this.selection.head) {
+      this.selection = newSel
+      this.update()
+      this.options.onSelectionChange?.(newSel)
+    }
   }
 
   // --- edit application ---------------------------------------------------
@@ -212,6 +236,7 @@ export class Typemd {
     el.removeEventListener('compositionstart', this.onCompositionStart)
     el.removeEventListener('compositionupdate', this.onCompositionUpdate)
     el.removeEventListener('compositionend', this.onCompositionEnd)
+    document.removeEventListener('selectionchange', this.onSelectionChange)
     el.remove()
     if (this.originalTextarea) this.originalTextarea.hidden = false
   }

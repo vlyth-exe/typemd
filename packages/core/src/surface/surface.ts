@@ -1,4 +1,4 @@
-import type { EditorSelection, Token } from '../model/types'
+import type { Decoration, EditorSelection, Token } from '../model/types'
 import type { PositionMap } from '../position/map'
 import { renderToDom } from '../render/render'
 
@@ -43,9 +43,9 @@ export class EditingSurface {
     this.inner = inner
   }
 
-  /** Rebuild the DOM from block tokens and build the PositionMap. */
-  render(text: string, blocks: Token[]): void {
-    this.positionMap = renderToDom(this.inner, text, blocks)
+  /** Rebuild the DOM from block tokens + decorations and build the PositionMap. */
+  render(text: string, blocks: Token[], decorations: Decoration[]): void {
+    this.positionMap = renderToDom(this.inner, text, blocks, decorations)
   }
 
   focus(): void {

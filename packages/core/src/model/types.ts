@@ -68,6 +68,8 @@ export interface Decoration {
   kind: DecorationKind
   /** Reveal raw syntax when the selection is within/adjacent to this range. */
   revealOnFocus?: boolean
+  /** Extra data (e.g. link URL for `link` decorations). */
+  meta?: string
 }
 
 // --- Options ------------------------------------------------------------
