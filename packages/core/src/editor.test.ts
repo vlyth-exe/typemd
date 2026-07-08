@@ -329,6 +329,49 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
+  it('preserves backward (upward) selection across re-renders', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Heading\n\n**bold**' })
+    const el = host.querySelector('.typemd') as HTMLElement
+    el.dispatchEvent(new Event('focus'))
+
+    // Simulate an upward selection: start at the bold line, drag up to heading.
+    const inner = host.querySelector('.typemd-inner') as HTMLElement
+    const heading = inner.querySelector('[data-block="heading"]') as HTMLElement
+    const headingText = Array.from(heading.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent === 'Heading',
+    ) as Text
+    const para = inner.querySelector('[data-block="paragraph"]') as HTMLElement
+    const bold = para.querySelector('strong')!
+    const boldText = bold.firstChild as Text
+
+    // Set a backward selection: anchor at boldText end, focus at headingText start.
+    const sel = window.getSelection()!
+    sel.removeAllRanges()
+    sel.collapse(boldText, boldText.length)
+    sel.extend(headingText, 0)
+
+    // Verify the selection is indeed backward.
+    expect(sel.anchorNode).toBe(boldText)
+    expect(sel.focusNode).toBe(headingText)
+
+    // Trigger selectionchange → update → setSelection.
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // After re-render, the selection direction should be preserved.
+    // The source offsets: bold text ends at ~16, heading starts at ~2.
+    const after = editor.getSelection()
+    expect(after.anchor).toBeGreaterThan(after.head)
+
+    // Both lines' markers should be dimmed (range covers both).
+    const dims = host.querySelectorAll('.typemd-dim')
+    expect(dims.length).toBe(3) // # + both **
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    editor.destroy()
+  })
+
   it('fires onChange and syncs a host textarea', () => {
     const textarea = document.createElement('textarea')
     textarea.value = ''

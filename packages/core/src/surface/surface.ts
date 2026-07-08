@@ -81,10 +81,11 @@ export class EditingSurface {
 
     const anchor = this.positionMap.posToDom(sel.anchor)
     const head = this.positionMap.posToDom(sel.head)
-    const range = this.el.ownerDocument.createRange()
-    range.setStart(anchor.node, anchor.offset)
-    range.setEnd(head.node, head.offset)
-    realSel.removeAllRanges()
-    realSel.addRange(range)
+
+    // Use collapse + extend instead of Range + addRange so that backward
+    // (upward) selections are preserved. The Range API cannot represent a
+    // start-after-end range, so addRange collapses reversed selections.
+    realSel.collapse(anchor.node, anchor.offset)
+    realSel.extend(head.node, head.offset)
   }
 }
