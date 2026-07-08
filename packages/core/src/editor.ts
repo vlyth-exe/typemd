@@ -74,7 +74,7 @@ export class Typemd {
     const blocks = tokenize(this.text)
     const decorations = decorate(blocks, this.text, this.focused ? this.selection : undefined)
     this.surface.render(this.text, blocks, decorations)
-    this.surface.setSelection(this.selection)
+    if (this.focused) this.surface.setSelection(this.selection)
   }
 
   // --- event wiring -------------------------------------------------------
