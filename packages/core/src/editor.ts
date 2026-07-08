@@ -33,6 +33,9 @@ export class Typemd {
   private selection: EditorSelection = { anchor: 0, head: 0 }
   private composition: CompositionState = createCompositionState()
   private focused = false
+  private isDragging = false
+  private needsRender = false
+  private lastFocusLine: { start: number; end: number } | null = null
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
@@ -75,6 +78,7 @@ export class Typemd {
     const decorations = decorate(blocks, this.text, this.focused ? this.selection : undefined)
     this.surface.render(this.text, blocks, decorations)
     if (this.focused) this.surface.setSelection(this.selection)
+    this.lastFocusLine = this.focused ? this.focusLineRange(this.selection) : null
   }
 
   // --- event wiring -------------------------------------------------------
@@ -87,6 +91,8 @@ export class Typemd {
     el.addEventListener('compositionend', this.onCompositionEnd)
     el.addEventListener('focus', this.onFocus)
     el.addEventListener('blur', this.onBlur)
+    el.addEventListener('mousedown', this.onMouseDown)
+    document.addEventListener('mouseup', this.onMouseUp)
     document.addEventListener('selectionchange', this.onSelectionChange)
   }
 
@@ -187,6 +193,21 @@ export class Typemd {
     this.update()
   }
 
+  // --- mouse drag tracking ----------------------------------------------
+
+  private onMouseDown = (): void => {
+    this.isDragging = true
+  }
+
+  private onMouseUp = (): void => {
+    if (!this.isDragging) return
+    this.isDragging = false
+    if (this.needsRender) {
+      this.needsRender = false
+      this.update()
+    }
+  }
+
   // --- selection ---------------------------------------------------------
 
   private onSelectionChange = (): void => {
@@ -202,25 +223,46 @@ export class Typemd {
     const newSel = this.surface.getSelection()
     if (newSel.anchor === this.selection.anchor && newSel.head === this.selection.head) return
 
-    const prev = this.selection
     this.selection = newSel
     this.options.onSelectionChange?.(newSel)
 
-    // Only re-render for collapsed cursor positions. Re-rendering
-    // during a range selection (drag, shift+arrow) destroys the
-    // DOM nodes being selected and breaks the selection.
-    if (newSel.anchor !== newSel.head) return
+    // Only re-render when the set of focused lines changes.
+    const newRange = this.focusLineRange(newSel)
+    if (
+      this.lastFocusLine &&
+      this.lastFocusLine.start === newRange.start &&
+      this.lastFocusLine.end === newRange.end
+    ) {
+      return
+    }
 
-    // Skip when the cursor stayed on the same line — dim state
-    // only depends on which line is focused.
-    if (prev.anchor === prev.head && this.sameLine(prev.anchor, newSel.anchor)) return
+    // During a mouse drag, re-rendering destroys the DOM nodes being
+    // selected and breaks the selection. Defer to mouseup.
+    if (this.isDragging) {
+      this.needsRender = true
+      return
+    }
 
     this.update()
   }
 
-  /** Whether two source positions are on the same line of `this.text`. */
-  private sameLine(a: number, b: number): boolean {
-    return this.text.lastIndexOf('\n', a - 1) === this.text.lastIndexOf('\n', b - 1)
+  /** Compute the [start, end) line range covered by a selection. */
+  private focusLineRange(sel: EditorSelection): { start: number; end: number } {
+    const aStart = this.lineStartOf(sel.anchor)
+    const bStart = this.lineStartOf(sel.head)
+    const aEnd = this.lineEndOf(sel.anchor)
+    const bEnd = this.lineEndOf(sel.head)
+    return { start: Math.min(aStart, bStart), end: Math.max(aEnd, bEnd) }
+  }
+
+  private lineStartOf(pos: number): number {
+    const idx = this.text.lastIndexOf('\n', pos - 1)
+    return idx === -1 ? 0 : idx + 1
+  }
+
+  private lineEndOf(pos: number): number {
+    const idx = this.text.indexOf('\n', pos)
+    return idx === -1 ? this.text.length : idx
   }
 
   // --- edit application ---------------------------------------------------
@@ -271,6 +313,8 @@ export class Typemd {
     el.removeEventListener('compositionend', this.onCompositionEnd)
     el.removeEventListener('focus', this.onFocus)
     el.removeEventListener('blur', this.onBlur)
+    el.removeEventListener('mousedown', this.onMouseDown)
+    document.removeEventListener('mouseup', this.onMouseUp)
     document.removeEventListener('selectionchange', this.onSelectionChange)
     el.remove()
     if (this.originalTextarea) this.originalTextarea.hidden = false

@@ -243,6 +243,92 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
+  it('dims markers on all lines covered by a range selection', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Heading\n\n**bold**' })
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
+
+    // Cursor starts at end (position 16), on the **bold** line.
+    // Only **bold** markers should be dimmed, heading # should be hidden.
+    expect(host.querySelectorAll('.typemd-dim').length).toBe(2) // **bold** has 2 markers
+    expect(host.querySelector('.typemd-hidden')).toBeTruthy() // # is hidden
+
+    // Simulate a keyboard range selection spanning both lines
+    // (e.g., Ctrl+A or shift+click). Set DOM selection directly
+    // so this.selection is NOT updated.
+    const inner = host.querySelector('.typemd-inner') as HTMLElement
+    const heading = inner.querySelector('[data-block="heading"]') as HTMLElement
+    const headingText = Array.from(heading.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent === 'Heading',
+    ) as Text
+    const para = inner.querySelector('[data-block="paragraph"]') as HTMLElement
+    const bold = para.querySelector('strong')!
+    const boldText = bold.firstChild as Text
+
+    const sel = window.getSelection()!
+    const range = document.createRange()
+    range.setStart(headingText, 0)
+    range.setEnd(boldText, boldText.length)
+    sel.removeAllRanges()
+    sel.addRange(range)
+
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // Both lines' markers should now be dimmed.
+    const dims = host.querySelectorAll('.typemd-dim')
+    expect(dims.length).toBe(3) // # marker + both ** markers
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    editor.destroy()
+  })
+
+  it('defers re-render during drag, updates on mouseup', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Heading\n\n**bold**' })
+    const el = host.querySelector('.typemd') as HTMLElement
+    el.dispatchEvent(new Event('focus'))
+
+    // Cursor starts at end (position 16), on the **bold** line.
+    const dimsBefore = host.querySelectorAll('.typemd-dim').length
+
+    // Start a drag.
+    el.dispatchEvent(new Event('mousedown'))
+
+    // Set a range selection covering both lines.
+    const inner = host.querySelector('.typemd-inner') as HTMLElement
+    const heading = inner.querySelector('[data-block="heading"]') as HTMLElement
+    const headingText = Array.from(heading.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent === 'Heading',
+    ) as Text
+    const para = inner.querySelector('[data-block="paragraph"]') as HTMLElement
+    const bold = para.querySelector('strong')!
+    const boldText = bold.firstChild as Text
+
+    const sel = window.getSelection()!
+    const range = document.createRange()
+    range.setStart(headingText, 0)
+    range.setEnd(boldText, boldText.length)
+    sel.removeAllRanges()
+    sel.addRange(range)
+
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // During drag: no re-render — dim count unchanged.
+    expect(host.querySelectorAll('.typemd-dim').length).toBe(dimsBefore)
+
+    // End the drag.
+    document.dispatchEvent(new Event('mouseup'))
+
+    // After mouseup: re-render — both lines' markers dimmed.
+    const dims = host.querySelectorAll('.typemd-dim')
+    expect(dims.length).toBe(3) // # + both **
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    editor.destroy()
+  })
+
   it('fires onChange and syncs a host textarea', () => {
     const textarea = document.createElement('textarea')
     textarea.value = ''
