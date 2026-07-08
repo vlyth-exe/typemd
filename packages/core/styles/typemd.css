@@ -68,10 +68,12 @@
 }
 
 .typemd [data-block='code-block'] {
+  display: block;
   font-family: var(--typemd-font-mono);
   background: rgba(128, 128, 128, 0.12);
   border-radius: 4px;
   padding: 2px 6px;
+  margin: 0.5em 0;
 }
 
 .typemd [data-block='blockquote'] {
