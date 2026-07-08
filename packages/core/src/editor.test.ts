@@ -112,13 +112,18 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
-  it('dims markers on the cursor line (reveal-on-focus)', () => {
+  it('dims markers on the cursor line when focused (reveal-on-focus)', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const editor = new Typemd(host, { initialValue: '# Hello' })
 
-    // Initial selection is at end of text (position 7), on the heading line.
+    // Unfocused: all markers hidden.
+    expect(host.querySelector('.typemd-hidden')).toBeTruthy()
+    expect(host.querySelector('.typemd-dim')).toBeNull()
+
+    // Focus → cursor at end (position 7), on the heading line.
     // The # marker should be dimmed, not hidden.
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
     const dim = host.querySelector('.typemd-dim')
     expect(dim).toBeTruthy()
     expect(dim!.textContent).toBe('# ')
@@ -127,12 +132,31 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
+  it('hides all markers when unfocused (blur)', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Hello' })
+
+    // Focus → markers dimmed.
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
+    expect(host.querySelector('.typemd-dim')).toBeTruthy()
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    // Blur → all markers hidden.
+    host.querySelector('.typemd')!.dispatchEvent(new Event('blur'))
+    expect(host.querySelector('.typemd-hidden')).toBeTruthy()
+    expect(host.querySelector('.typemd-dim')).toBeNull()
+
+    editor.destroy()
+  })
+
   it('does not re-render during range selection (drag)', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const editor = new Typemd(host, { initialValue: '# Hello\n\n# World' })
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
 
-    // Initial cursor at end (position 14) → line 3 (# World) dimmed.
+    // Focused cursor at end (position 14) → line 3 (# World) dimmed.
     let dims = host.querySelectorAll('.typemd-dim')
     expect(dims.length).toBe(1)
     const dimBefore = dims[0]!.textContent
@@ -163,8 +187,9 @@ describe('Typemd', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const editor = new Typemd(host, { initialValue: '# Hello World' })
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
 
-    // Cursor starts at end (position 12), on the heading line.
+    // Cursor at end (position 12), on the heading line.
     const inner = host.querySelector('.typemd-inner') as HTMLElement
 
     // Move cursor to position 5 (still on the same line) via setSelection.
@@ -186,8 +211,9 @@ describe('Typemd', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     const editor = new Typemd(host, { initialValue: '# Hello\n\nWorld' })
+    host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
 
-    // Cursor starts at end (position 12), on the "World" line (paragraph).
+    // Focused cursor at end (position 12), on the "World" line (paragraph).
     // Heading marker # is hidden (cursor not on heading line).
     expect(host.querySelector('.typemd-hidden')).toBeTruthy()
     expect(host.querySelector('.typemd-dim')).toBeNull()

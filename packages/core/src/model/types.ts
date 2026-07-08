@@ -82,4 +82,6 @@ export interface TypemdOptions {
   spellcheck?: boolean
   onChange?: (md: string) => void
   onSelectionChange?: (selection: EditorSelection) => void
+  onFocus?: () => void
+  onBlur?: () => void
 }

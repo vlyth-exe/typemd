@@ -32,6 +32,7 @@ export class Typemd {
   private text = ''
   private selection: EditorSelection = { anchor: 0, head: 0 }
   private composition: CompositionState = createCompositionState()
+  private focused = false
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
@@ -71,7 +72,7 @@ export class Typemd {
    */
   private update(): void {
     const blocks = tokenize(this.text)
-    const decorations = decorate(blocks, this.text, this.selection)
+    const decorations = decorate(blocks, this.text, this.focused ? this.selection : undefined)
     this.surface.render(this.text, blocks, decorations)
     this.surface.setSelection(this.selection)
   }
@@ -84,6 +85,8 @@ export class Typemd {
     el.addEventListener('compositionstart', this.onCompositionStart)
     el.addEventListener('compositionupdate', this.onCompositionUpdate)
     el.addEventListener('compositionend', this.onCompositionEnd)
+    el.addEventListener('focus', this.onFocus)
+    el.addEventListener('blur', this.onBlur)
     document.addEventListener('selectionchange', this.onSelectionChange)
   }
 
@@ -166,8 +169,22 @@ export class Typemd {
   private renderComposition(): void {
     const display = compositionDisplay(this.text, this.composition)
     const blocks = tokenize(display)
-    const decorations = decorate(blocks, display, this.selection)
+    const decorations = decorate(blocks, display, this.focused ? this.selection : undefined)
     this.surface.render(display, blocks, decorations)
+  }
+
+  // --- focus / blur ------------------------------------------------------
+
+  private onFocus = (): void => {
+    this.focused = true
+    this.options.onFocus?.()
+    this.update()
+  }
+
+  private onBlur = (): void => {
+    this.focused = false
+    this.options.onBlur?.()
+    this.update()
   }
 
   // --- selection ---------------------------------------------------------
@@ -252,6 +269,8 @@ export class Typemd {
     el.removeEventListener('compositionstart', this.onCompositionStart)
     el.removeEventListener('compositionupdate', this.onCompositionUpdate)
     el.removeEventListener('compositionend', this.onCompositionEnd)
+    el.removeEventListener('focus', this.onFocus)
+    el.removeEventListener('blur', this.onBlur)
     document.removeEventListener('selectionchange', this.onSelectionChange)
     el.remove()
     if (this.originalTextarea) this.originalTextarea.hidden = false
