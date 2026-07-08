@@ -4,6 +4,13 @@ import type { EditorSelection } from '../model/types'
 export interface HistorySnapshot {
   text: string
   selection: EditorSelection
+  /**
+   * The selection *before* this edit was applied. On undo, this is
+   * restored instead of the previous snapshot's `selection` so the
+   * cursor returns to where it was before the edit — not to where it
+   * was after the *previous* edit.
+   */
+  beforeSelection?: EditorSelection
 }
 
 export interface HistoryOptions {
@@ -54,11 +61,22 @@ export class History {
       now - this.lastEditTime < this.coalesceMs
 
     if (canCoalesce) {
-      this.stack[this.index] = { text: snapshot.text, selection: { ...snapshot.selection } }
+      // Preserve the original beforeSelection — coalesced edits are a
+      // single undo step, so the pre-edit position is from the first
+      // edit in the chain.
+      this.stack[this.index] = {
+        text: snapshot.text,
+        selection: { ...snapshot.selection },
+        beforeSelection: this.stack[this.index]!.beforeSelection,
+      }
     } else {
       // Truncate any redo entries after the current index.
       this.stack = this.stack.slice(0, this.index + 1)
-      this.stack.push({ text: snapshot.text, selection: { ...snapshot.selection } })
+      this.stack.push({
+        text: snapshot.text,
+        selection: { ...snapshot.selection },
+        beforeSelection: snapshot.beforeSelection ? { ...snapshot.beforeSelection } : undefined,
+      })
       this.index++
 
       // Trim oldest entries if over the depth cap.
@@ -73,12 +91,22 @@ export class History {
     this.lastEditKind = kind
   }
 
-  /** Undo: move back one step and return the snapshot to restore. */
+  /**
+   * Undo: move back one step and return the snapshot to restore.
+   * The selection is taken from the *current* entry's `beforeSelection`
+   * (where the cursor was before the edit being undone), falling back
+   * to the previous snapshot's selection for entries that predate the
+   * beforeSelection field.
+   */
   undo(): HistorySnapshot | null {
     if (this.index <= 0) return null
+    const current = this.stack[this.index]!
     this.index--
-    const snap = this.stack[this.index]!
-    return { text: snap.text, selection: { ...snap.selection } }
+    const prev = this.stack[this.index]!
+    return {
+      text: prev.text,
+      selection: current.beforeSelection ? { ...current.beforeSelection } : { ...prev.selection },
+    }
   }
 
   /** Redo: move forward one step and return the snapshot to restore. */

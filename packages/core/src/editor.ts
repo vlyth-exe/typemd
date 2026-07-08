@@ -41,6 +41,7 @@ export class Typemd {
   private needsRender = false
   private lastFocusLine: { start: number; end: number } | null = null
   private history: History
+  private suppressSelectionChange = false
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
@@ -172,10 +173,14 @@ export class Typemd {
     this.composition = updateComposition(this.composition, e.data)
     const committed = commitComposition(this.composition)
     if (committed) {
+      const beforeSelection = { ...this.selection }
       this.text = applyEdit(this.text, committed.start, committed.end, committed.buffer)
       const caret = committed.start + committed.buffer.length
       this.selection = { anchor: caret, head: caret }
-      this.history.push({ text: this.text, selection: this.selection }, 'insertCompositionText')
+      this.history.push(
+        { text: this.text, selection: this.selection, beforeSelection },
+        'insertCompositionText',
+      )
     }
     this.composition = createCompositionState()
     this.update()
@@ -230,6 +235,13 @@ export class Typemd {
 
   private onSelectionChange = (): void => {
     if (this.options.readOnly || this.composition.active) return
+
+    // Ignore the selectionchange that fires from our own setSelection call
+    // (see update()). The stored selection is authoritative in that case.
+    if (this.suppressSelectionChange) {
+      this.suppressSelectionChange = false
+      return
+    }
 
     // Only react to selections within our editor.
     const win = this.surface.el.ownerDocument.defaultView
@@ -376,6 +388,11 @@ export class Typemd {
     if (snap) {
       this.text = snap.text
       this.selection = snap.selection
+      // Suppress the async selectionchange that fires from update()'s
+      // setSelection — the restored position may land on a hidden marker,
+      // and the posToDom → domToPos round-trip would drift the stored
+      // selection away from the snapshot's value.
+      this.suppressSelectionChange = true
       this.update()
       this.emitChange()
     }
@@ -386,6 +403,7 @@ export class Typemd {
     if (snap) {
       this.text = snap.text
       this.selection = snap.selection
+      this.suppressSelectionChange = true
       this.update()
       this.emitChange()
     }
@@ -394,9 +412,10 @@ export class Typemd {
   // --- edit application ---------------------------------------------------
 
   private applyResult(result: EditResult, kind: string): void {
+    const beforeSelection = { ...this.selection }
     this.text = result.text
     this.selection = result.selection
-    this.history.push({ text: this.text, selection: this.selection }, kind)
+    this.history.push({ text: this.text, selection: this.selection, beforeSelection }, kind)
     this.update()
     this.emitChange()
   }

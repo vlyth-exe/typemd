@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Typemd } from './editor'
 
 describe('Typemd', () => {
@@ -615,6 +615,51 @@ describe('Typemd', () => {
       // After undo, cursor should be at position 0.
       expect(editor.getSelection()).toEqual({ anchor: 0, head: 0 })
       editor.destroy()
+    })
+
+    it('undo restores pre-edit cursor, not previous post-edit position', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date(2024, 0, 1))
+
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      // Type "hello" → cursor at 5
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'hello',
+          cancelable: true,
+        }),
+      )
+      expect(editor.getSelection()).toEqual({ anchor: 5, head: 5 })
+
+      // Advance past the coalescing window so the next edit is a new undo step.
+      vi.advanceTimersByTime(500)
+
+      // Move cursor to position 2 (not recorded in history).
+      editor.setSelection({ anchor: 2, head: 2 })
+
+      // Type "X" → text becomes "heXllo", cursor at 3
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'X',
+          cancelable: true,
+        }),
+      )
+      expect(editor.getValue()).toBe('heXllo')
+      expect(editor.getSelection()).toEqual({ anchor: 3, head: 3 })
+
+      // Undo → cursor should be at 2 (pre-edit), not 5 (previous post-edit)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+      expect(editor.getValue()).toBe('hello')
+      expect(editor.getSelection()).toEqual({ anchor: 2, head: 2 })
+
+      editor.destroy()
+      vi.useRealTimers()
     })
 
     it('setValue resets undo history', () => {

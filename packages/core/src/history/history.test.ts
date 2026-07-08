@@ -191,4 +191,76 @@ describe('History', () => {
       expect(redone).toEqual(snap('hello world', 5, 11))
     })
   })
+
+  describe('beforeSelection (pre-edit cursor restoration)', () => {
+    it('undo restores beforeSelection of the current entry', () => {
+      const h = new History(snap('hello', 5, 5))
+      vi.advanceTimersByTime(1000)
+      // Before typing X, cursor was at position 2.
+      h.push(
+        {
+          text: 'heXllo',
+          selection: { anchor: 3, head: 3 },
+          beforeSelection: { anchor: 2, head: 2 },
+        },
+        'insertText',
+      )
+
+      const undone = h.undo()
+      // Cursor goes to 2 (pre-edit), not 5 (previous post-edit).
+      expect(undone).toEqual({ text: 'hello', selection: { anchor: 2, head: 2 } })
+    })
+
+    it('coalescing preserves the first edit beforeSelection', () => {
+      const h = new History(snap('hello', 5, 5))
+      // First edit: cursor was at 5 before.
+      h.push(
+        {
+          text: 'helloX',
+          selection: { anchor: 6, head: 6 },
+          beforeSelection: { anchor: 5, head: 5 },
+        },
+        'insertText',
+      )
+      vi.advanceTimersByTime(100)
+      // Second coalesced edit: cursor was at 6 before, but we keep 5.
+      h.push(
+        {
+          text: 'helloXY',
+          selection: { anchor: 7, head: 7 },
+          beforeSelection: { anchor: 6, head: 6 },
+        },
+        'insertText',
+      )
+
+      const undone = h.undo()
+      // Cursor restored to 5 (first edit beforeSelection), not 6.
+      expect(undone).toEqual({ text: 'hello', selection: { anchor: 5, head: 5 } })
+    })
+
+    it('redo returns the post-edit selection', () => {
+      const h = new History(snap('hello', 5, 5))
+      h.push(
+        {
+          text: 'heXllo',
+          selection: { anchor: 3, head: 3 },
+          beforeSelection: { anchor: 2, head: 2 },
+        },
+        'insertText',
+      )
+
+      h.undo()
+      const redone = h.redo()
+      expect(redone).toEqual({ text: 'heXllo', selection: { anchor: 3, head: 3 } })
+    })
+
+    it('falls back to previous selection when beforeSelection is absent', () => {
+      const h = new History(snap('', 0, 0))
+      // snap() helper doesn't set beforeSelection — simulates old snapshots.
+      h.push(snap('hello', 5, 5), 'insertText')
+
+      const undone = h.undo()
+      expect(undone).toEqual(snap('', 0, 0))
+    })
+  })
 })
