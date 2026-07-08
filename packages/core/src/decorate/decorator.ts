@@ -115,14 +115,17 @@ function decorateCodeBlock(block: Token, text: string, focused: boolean): Decora
 
   const markerKind: DecorationKind = focused ? 'dim' : 'hide'
   return [
-    { kind: markerKind, start: block.start, end: firstNewline, revealOnFocus: true }, // opening fence + info
+    // Include the trailing \n with the opening fence so it doesn't
+    // create a blank line at the top of the code content.
+    { kind: markerKind, start: block.start, end: firstNewline + 1, revealOnFocus: true },
     {
       kind: 'code-block',
-      start: firstNewline,
-      end: lastNewline + 1,
+      start: firstNewline + 1,
+      end: lastNewline,
       revealOnFocus: true,
     },
-    { kind: markerKind, start: lastNewline + 1, end: block.end, revealOnFocus: true }, // closing fence
+    // Include the leading \n with the closing fence for the same reason.
+    { kind: markerKind, start: lastNewline, end: block.end, revealOnFocus: true },
   ]
 }
 

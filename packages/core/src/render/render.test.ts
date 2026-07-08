@@ -85,8 +85,8 @@ describe('renderToDom — rich rendering', () => {
     expect(block!.textContent).toContain('code')
     const hidden = hiddenSpans(inner)
     expect(hidden).toHaveLength(2)
-    expect(hidden[0]!.textContent).toBe('```')
-    expect(hidden[1]!.textContent).toBe('```')
+    expect(hidden[0]!.textContent).toBe('```\n') // opening fence + newline
+    expect(hidden[1]!.textContent).toBe('\n```') // newline + closing fence
   })
 
   it('renders blockquotes with hidden > marker', () => {

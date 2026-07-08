@@ -155,9 +155,9 @@ describe('decorate — code blocks', () => {
 
     expect(hides).toHaveLength(2)
     expect(hides[0]!.start).toBe(0)
-    expect(hides[0]!.end).toBe(3) // opening ```
-    expect(hides[1]!.start).toBe(9)
-    expect(hides[1]!.end).toBe(12) // closing ```
+    expect(hides[0]!.end).toBe(4) // opening ``` + \n
+    expect(hides[1]!.start).toBe(8) // \n + closing ```
+    expect(hides[1]!.end).toBe(12)
 
     expect(codeBlocks).toHaveLength(1)
   })
@@ -166,7 +166,7 @@ describe('decorate — code blocks', () => {
     const text = '```js\ncode\n```'
     const d = dec(text)
     const hides = ofKind(d, 'hide')
-    expect(hides[0]!.end).toBe(5) // ```js
+    expect(hides[0]!.end).toBe(6) // ```js\n
   })
 
   it('handles code block without closing fence', () => {
