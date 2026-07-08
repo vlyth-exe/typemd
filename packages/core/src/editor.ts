@@ -184,6 +184,14 @@ export class Typemd {
   private onFocus = (): void => {
     this.focused = true
     this.options.onFocus?.()
+    // Read the current cursor position before re-rendering — otherwise
+    // update()'s setSelection would override the click position with
+    // the stale stored selection.
+    const win = this.surface.el.ownerDocument.defaultView
+    const sel = win?.getSelection()
+    if (sel && sel.rangeCount > 0 && this.surface.el.contains(sel.anchorNode)) {
+      this.selection = this.surface.getSelection()
+    }
     this.update()
   }
 
