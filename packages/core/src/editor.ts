@@ -183,11 +183,27 @@ export class Typemd {
     if (!this.surface.el.contains(sel.anchorNode)) return
 
     const newSel = this.surface.getSelection()
-    if (newSel.anchor !== this.selection.anchor || newSel.head !== this.selection.head) {
-      this.selection = newSel
-      this.update()
-      this.options.onSelectionChange?.(newSel)
-    }
+    if (newSel.anchor === this.selection.anchor && newSel.head === this.selection.head) return
+
+    const prev = this.selection
+    this.selection = newSel
+    this.options.onSelectionChange?.(newSel)
+
+    // Only re-render for collapsed cursor positions. Re-rendering
+    // during a range selection (drag, shift+arrow) destroys the
+    // DOM nodes being selected and breaks the selection.
+    if (newSel.anchor !== newSel.head) return
+
+    // Skip when the cursor stayed on the same line — dim state
+    // only depends on which line is focused.
+    if (prev.anchor === prev.head && this.sameLine(prev.anchor, newSel.anchor)) return
+
+    this.update()
+  }
+
+  /** Whether two source positions are on the same line of `this.text`. */
+  private sameLine(a: number, b: number): boolean {
+    return this.text.lastIndexOf('\n', a - 1) === this.text.lastIndexOf('\n', b - 1)
   }
 
   // --- edit application ---------------------------------------------------

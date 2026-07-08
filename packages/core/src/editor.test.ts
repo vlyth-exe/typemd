@@ -127,6 +127,96 @@ describe('Typemd', () => {
     editor.destroy()
   })
 
+  it('does not re-render during range selection (drag)', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Hello\n\n# World' })
+
+    // Initial cursor at end (position 14) → line 3 (# World) dimmed.
+    let dims = host.querySelectorAll('.typemd-dim')
+    expect(dims.length).toBe(1)
+    const dimBefore = dims[0]!.textContent
+
+    // Simulate a range selection (drag) covering part of the text.
+    // The DOM should NOT be re-rendered — dim state stays the same.
+    const inner = host.querySelector('.typemd-inner') as HTMLElement
+    const sel = window.getSelection()!
+    const range = document.createRange()
+    // Select from the start of the inner container to a few chars in.
+    const firstText = inner.querySelector('.typemd-dim')!.firstChild!
+    range.setStart(firstText, 0)
+    range.setEnd(firstText, 2)
+    sel.removeAllRanges()
+    sel.addRange(range)
+
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // DOM should be unchanged — no re-render happened for the range.
+    dims = host.querySelectorAll('.typemd-dim')
+    expect(dims.length).toBe(1)
+    expect(dims[0]!.textContent).toBe(dimBefore)
+
+    editor.destroy()
+  })
+
+  it('does not re-render when cursor moves within the same line', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Hello World' })
+
+    // Cursor starts at end (position 12), on the heading line.
+    const inner = host.querySelector('.typemd-inner') as HTMLElement
+
+    // Move cursor to position 5 (still on the same line) via setSelection.
+    editor.setSelection({ anchor: 5, head: 5 })
+
+    // Capture DOM state.
+    const htmlBefore = inner.innerHTML
+
+    // Dispatch selectionchange — should skip re-render (same line).
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // DOM should be identical — no re-render.
+    expect(inner.innerHTML).toBe(htmlBefore)
+
+    editor.destroy()
+  })
+
+  it('re-renders when cursor crosses to a different line', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const editor = new Typemd(host, { initialValue: '# Hello\n\nWorld' })
+
+    // Cursor starts at end (position 12), on the "World" line (paragraph).
+    // Heading marker # is hidden (cursor not on heading line).
+    expect(host.querySelector('.typemd-hidden')).toBeTruthy()
+    expect(host.querySelector('.typemd-dim')).toBeNull()
+
+    // Simulate a user clicking on the heading line by setting the
+    // DOM selection directly (NOT via editor.setSelection, which would
+    // update this.selection and make the handler skip).
+    const heading = host.querySelector('[data-block="heading"]') as HTMLElement
+    const helloNode = Array.from(heading.childNodes).find(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent === 'Hello',
+    ) as Text
+    const sel = window.getSelection()!
+    const range = document.createRange()
+    range.setStart(helloNode, 1) // source position 3
+    range.setEnd(helloNode, 1)
+    sel.removeAllRanges()
+    sel.addRange(range)
+
+    document.dispatchEvent(new Event('selectionchange'))
+
+    // Now heading marker should be dimmed, not hidden.
+    const dim = host.querySelector('.typemd-dim')
+    expect(dim).toBeTruthy()
+    expect(dim!.textContent).toBe('# ')
+    expect(host.querySelector('.typemd-hidden')).toBeNull()
+
+    editor.destroy()
+  })
+
   it('fires onChange and syncs a host textarea', () => {
     const textarea = document.createElement('textarea')
     textarea.value = ''
