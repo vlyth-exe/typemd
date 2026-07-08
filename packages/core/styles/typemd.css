@@ -83,14 +83,7 @@
 }
 
 .typemd [data-block='list-item'] {
-  display: inline-block;
-  width: 100%;
-}
-.typemd [data-block='list-item']::before {
-  content: '\2022';
-  display: inline-block;
-  width: 1em;
-  color: var(--typemd-accent);
+  padding-left: 1.5em;
 }
 
 .typemd [data-block='hr'] {
