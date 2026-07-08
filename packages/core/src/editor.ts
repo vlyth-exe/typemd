@@ -1,21 +1,36 @@
-import type { TypemdOptions } from './model/types'
+import type { EditorSelection, TypemdOptions } from './model/types'
+import { EditingSurface } from './surface/surface'
+import { applyEdit, handleInput, type EditResult, type TextRange } from './surface/input'
+import {
+  beginComposition,
+  commitComposition,
+  compositionDisplay,
+  createCompositionState,
+  updateComposition,
+  type CompositionState,
+} from './surface/composition'
+import { tokenizeBlocks } from './tokenize'
 
 /**
  * Typemd — a live, Obsidian-style markdown editor.
  *
- * NOTE: This is a Phase 0 scaffold. The controlled `contentEditable` /
- * `beforeinput` editing loop, tokenizer, decorations, and reveal-on-focus
- * behavior arrive in later phases. See docs/IMPLEMENTATION.md.
- *
- * For now the editor mounts a `contentEditable` surface seeded with the
- * initial value and keeps the host `<textarea>` (if any) in sync. This exists
- * only to validate the project wiring end-to-end.
+ * Phase 2: the controlled `contentEditable` loop with tokenization, a
+ * block-structured DOM, and position-map-backed selection survival. Every
+ * input is intercepted via `beforeinput` + `preventDefault`; the internal
+ * `text` string is the single source of truth. On each edit the text is
+ * tokenized, the DOM is rebuilt, a PositionMap is built alongside, and the
+ * selection is restored. Decorations and reveal-on-focus arrive in Phase 3/4.
+ * See docs/SPEC.md and docs/IMPLEMENTATION.md.
  */
 export class Typemd {
   private readonly host: HTMLElement
-  private readonly surface: HTMLElement
+  private readonly surface: EditingSurface
   private readonly options: TypemdOptions
   private readonly originalTextarea: HTMLTextAreaElement | null = null
+
+  private text = ''
+  private selection: EditorSelection = { anchor: 0, head: 0 }
+  private composition: CompositionState = createCompositionState()
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
@@ -27,38 +42,164 @@ export class Typemd {
       host.hidden = true
     }
 
-    const initialValue = options.initialValue ?? ''
+    this.text = options.initialValue ?? ''
+    this.selection = { anchor: this.text.length, head: this.text.length }
 
-    this.surface = document.createElement('div')
-    this.surface.className = 'typemd'
-    this.surface.setAttribute('role', 'textbox')
-    this.surface.setAttribute('aria-multiline', 'true')
-    this.surface.setAttribute('data-theme', options.theme ?? 'auto')
-    this.surface.contentEditable = options.readOnly ? 'false' : 'true'
-    this.surface.spellcheck = options.spellcheck ?? false
-    this.surface.textContent = initialValue
-
-    // Basic sync. Replaced by the beforeinput loop in Phase 1.
-    this.surface.addEventListener('input', () => {
-      const value = this.getValue()
-      if (this.originalTextarea) this.originalTextarea.value = value
-      this.options.onChange?.(value)
+    this.surface = new EditingSurface({
+      readOnly: options.readOnly ?? false,
+      spellcheck: options.spellcheck ?? false,
+      theme: options.theme ?? 'auto',
     })
+    this.update()
+
+    if (!options.readOnly) {
+      this.bindEvents()
+    }
 
     if (this.originalTextarea) {
-      this.host.after(this.surface)
+      this.host.after(this.surface.el)
     } else {
-      this.host.appendChild(this.surface)
+      this.host.appendChild(this.surface.el)
     }
   }
 
+  // --- the update loop (Phase 2 core) ------------------------------------
+
+  /**
+   * Tokenize, render, and restore selection. Called after every text mutation.
+   */
+  private update(): void {
+    const blocks = tokenizeBlocks(this.text)
+    this.surface.render(this.text, blocks)
+    this.surface.setSelection(this.selection)
+  }
+
+  // --- event wiring -------------------------------------------------------
+
+  private bindEvents(): void {
+    const el = this.surface.el
+    el.addEventListener('beforeinput', this.onBeforeInput)
+    el.addEventListener('compositionstart', this.onCompositionStart)
+    el.addEventListener('compositionupdate', this.onCompositionUpdate)
+    el.addEventListener('compositionend', this.onCompositionEnd)
+  }
+
+  private onBeforeInput = (e: InputEvent): void => {
+    e.preventDefault()
+    if (this.options.readOnly) return
+
+    if (e.isComposing || this.composition.active) {
+      this.handleCompositionInput(e)
+      return
+    }
+
+    const target = this.readTargetRange(e)
+    const data = this.readData(e)
+    const result = handleInput(this.text, e.inputType, target, data)
+    if (result) this.applyResult(result)
+  }
+
+  private readTargetRange(e: InputEvent): TextRange {
+    try {
+      const ranges = e.getTargetRanges()
+      if (ranges.length > 0) {
+        const r = ranges[0]!
+        return {
+          start: this.surface.domToPos(r.startContainer, r.startOffset),
+          end: this.surface.domToPos(r.endContainer, r.endOffset),
+        }
+      }
+    } catch {
+      // getTargetRanges() unsupported (e.g. jsdom) — fall back to selection.
+    }
+    const sel = this.surface.getSelection()
+    this.selection = sel
+    return { start: sel.anchor, end: sel.head }
+  }
+
+  private readData(e: InputEvent): string | null {
+    if (e.dataTransfer) {
+      try {
+        const text = e.dataTransfer.getData('text/plain')
+        if (text) return text
+      } catch {
+        /* dataTransfer not readable for this event */
+      }
+    }
+    return e.data
+  }
+
+  // --- composition --------------------------------------------------------
+
+  private handleCompositionInput(e: InputEvent): void {
+    if (e.inputType === 'insertCompositionText' && e.data !== null) {
+      this.composition = updateComposition(this.composition, e.data)
+      this.renderComposition()
+    }
+  }
+
+  private onCompositionStart = (): void => {
+    this.composition = beginComposition(this.composition, this.selection)
+  }
+
+  private onCompositionUpdate = (e: CompositionEvent): void => {
+    this.composition = updateComposition(this.composition, e.data)
+    this.renderComposition()
+  }
+
+  private onCompositionEnd = (e: CompositionEvent): void => {
+    this.composition = updateComposition(this.composition, e.data)
+    const committed = commitComposition(this.composition)
+    if (committed) {
+      this.text = applyEdit(this.text, committed.start, committed.end, committed.buffer)
+      const caret = committed.start + committed.buffer.length
+      this.selection = { anchor: caret, head: caret }
+    }
+    this.composition = createCompositionState()
+    this.update()
+    this.emitChange()
+  }
+
+  private renderComposition(): void {
+    const display = compositionDisplay(this.text, this.composition)
+    const blocks = tokenizeBlocks(display)
+    this.surface.render(display, blocks)
+  }
+
+  // --- edit application ---------------------------------------------------
+
+  private applyResult(result: EditResult): void {
+    this.text = result.text
+    this.selection = result.selection
+    this.update()
+    this.emitChange()
+  }
+
+  private emitChange(): void {
+    if (this.originalTextarea) this.originalTextarea.value = this.text
+    this.options.onChange?.(this.text)
+  }
+
+  // --- public API ---------------------------------------------------------
+
   getValue(): string {
-    return this.surface.textContent ?? ''
+    return this.text
   }
 
   setValue(md: string): void {
-    this.surface.textContent = md
+    this.text = md
+    this.selection = { anchor: md.length, head: md.length }
+    this.update()
     if (this.originalTextarea) this.originalTextarea.value = md
+  }
+
+  getSelection(): EditorSelection {
+    return { ...this.selection }
+  }
+
+  setSelection(sel: EditorSelection): void {
+    this.selection = sel
+    this.surface.setSelection(sel)
   }
 
   focus(): void {
@@ -66,18 +207,18 @@ export class Typemd {
   }
 
   destroy(): void {
-    this.surface.remove()
+    const el = this.surface.el
+    el.removeEventListener('beforeinput', this.onBeforeInput)
+    el.removeEventListener('compositionstart', this.onCompositionStart)
+    el.removeEventListener('compositionupdate', this.onCompositionUpdate)
+    el.removeEventListener('compositionend', this.onCompositionEnd)
+    el.remove()
     if (this.originalTextarea) this.originalTextarea.hidden = false
   }
 
-  static mount(
-    selector: string | HTMLElement,
-    options?: TypemdOptions,
-  ): Typemd {
+  static mount(selector: string | HTMLElement, options?: TypemdOptions): Typemd {
     const el =
-      typeof selector === 'string'
-        ? document.querySelector<HTMLElement>(selector)
-        : selector
+      typeof selector === 'string' ? document.querySelector<HTMLElement>(selector) : selector
     if (!el) throw new Error(`Typemd: target "${selector as string}" not found`)
     return new Typemd(el, options ?? {})
   }

@@ -13,6 +13,9 @@
   padding: var(--typemd-padding);
   min-height: 200px;
   outline: none;
+}
+
+.typemd-inner {
   white-space: pre-wrap;
   word-break: break-word;
 }

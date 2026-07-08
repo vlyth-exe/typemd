@@ -14,24 +14,52 @@
       h1 {
         font-size: 1.5rem;
       }
+      h2 {
+        font-size: 1.1rem;
+        margin-top: 2rem;
+      }
       .hint {
         color: #888;
         font-size: 0.85rem;
+      }
+      #mirror {
+        background: #f6f8fa;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 12px 16px;
+        font-family: ui-monospace, monospace;
+        font-size: 0.85rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+        min-height: 3em;
       }
     </style>
   </head>
   <body>
     <h1>TYPEmd Playground</h1>
-    <p class="hint">Phase 0 scaffold — interactive editing lands in Phase 1.</p>
+    <p class="hint">
+      Phase 2 — tokenized rendering with position-map-backed cursor survival. Raw markdown only (no
+      decorations yet).
+    </p>
 
     <h2>From a &lt;textarea&gt;</h2>
     <textarea id="note">
 # Hello world
 
-Type **here** and watch it render.</textarea>
+Type **here** and watch it render.
+
+- item one
+- item two
+
+```js
+console.log('hi')
+```</textarea>
 
     <h2>From a &lt;div&gt;</h2>
     <div id="editor"></div>
+
+    <h2>Live source text (single source of truth)</h2>
+    <pre id="mirror"></pre>
 
     <script type="module" src="./main.ts"></script>
   </body>
