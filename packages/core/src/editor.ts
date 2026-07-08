@@ -11,6 +11,10 @@ import {
 } from './surface/composition'
 import { tokenize } from './tokenize'
 import { decorate } from './decorate/decorator'
+import { History } from './history/history'
+import { toggleBold, toggleItalic, insertLink } from './commands/format'
+import { indentLine, outdentLine, continueList } from './commands/line'
+import { renderMarkdownHtml } from './surface/clipboard'
 
 /**
  * Typemd — a live, Obsidian-style markdown editor.
@@ -36,6 +40,7 @@ export class Typemd {
   private isDragging = false
   private needsRender = false
   private lastFocusLine: { start: number; end: number } | null = null
+  private history: History
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
@@ -49,6 +54,7 @@ export class Typemd {
 
     this.text = options.initialValue ?? ''
     this.selection = { anchor: this.text.length, head: this.text.length }
+    this.history = new History({ text: this.text, selection: this.selection })
 
     this.surface = new EditingSurface({
       readOnly: options.readOnly ?? false,
@@ -86,12 +92,15 @@ export class Typemd {
   private bindEvents(): void {
     const el = this.surface.el
     el.addEventListener('beforeinput', this.onBeforeInput)
+    el.addEventListener('keydown', this.onKeyDown)
     el.addEventListener('compositionstart', this.onCompositionStart)
     el.addEventListener('compositionupdate', this.onCompositionUpdate)
     el.addEventListener('compositionend', this.onCompositionEnd)
     el.addEventListener('focus', this.onFocus)
     el.addEventListener('blur', this.onBlur)
     el.addEventListener('mousedown', this.onMouseDown)
+    el.addEventListener('copy', this.onCopy)
+    el.addEventListener('cut', this.onCut)
     document.addEventListener('mouseup', this.onMouseUp)
     document.addEventListener('selectionchange', this.onSelectionChange)
   }
@@ -108,7 +117,7 @@ export class Typemd {
     const target = this.readTargetRange(e)
     const data = this.readData(e)
     const result = handleInput(this.text, e.inputType, target, data)
-    if (result) this.applyResult(result)
+    if (result) this.applyResult(result, e.inputType)
   }
 
   private readTargetRange(e: InputEvent): TextRange {
@@ -166,6 +175,7 @@ export class Typemd {
       this.text = applyEdit(this.text, committed.start, committed.end, committed.buffer)
       const caret = committed.start + committed.buffer.length
       this.selection = { anchor: caret, head: caret }
+      this.history.push({ text: this.text, selection: this.selection }, 'insertCompositionText')
     }
     this.composition = createCompositionState()
     this.update()
@@ -273,11 +283,120 @@ export class Typemd {
     return idx === -1 ? this.text.length : idx
   }
 
+  // --- keybindings (SPEC §11.1) ------------------------------------------
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.options.readOnly) return
+    if (this.composition.active) return // don't interfere with IME
+
+    const mod = e.metaKey || e.ctrlKey
+    const key = e.key.toLowerCase()
+
+    // Format toggles
+    if (mod && key === 'b') {
+      e.preventDefault()
+      this.exec('bold')
+      return
+    }
+    if (mod && key === 'i') {
+      e.preventDefault()
+      this.exec('italic')
+      return
+    }
+    if (mod && key === 'k') {
+      e.preventDefault()
+      this.exec('link')
+      return
+    }
+
+    // Undo / redo
+    if (mod && key === 'z' && !e.shiftKey) {
+      e.preventDefault()
+      this.exec('undo')
+      return
+    }
+    if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+      e.preventDefault()
+      this.exec('redo')
+      return
+    }
+
+    // Tab indent / outdent
+    if (e.key === 'Tab') {
+      e.preventDefault()
+      this.exec(e.shiftKey ? 'outdent' : 'indent')
+      return
+    }
+
+    // Enter in list: continue or exit
+    if (e.key === 'Enter' && !e.shiftKey && !mod) {
+      const result = continueList(this.text, this.selection)
+      if (result) {
+        e.preventDefault()
+        this.applyResult(result, 'continueList')
+      }
+      // else: fall through to beforeinput (default \n)
+    }
+  }
+
+  // --- clipboard (SPEC §11.2) --------------------------------------------
+
+  private onCopy = (e: ClipboardEvent): void => {
+    e.preventDefault()
+    const start = Math.min(this.selection.anchor, this.selection.head)
+    const end = Math.max(this.selection.anchor, this.selection.head)
+    if (start === end) return
+
+    const md = this.text.slice(start, end)
+    e.clipboardData?.setData('text/plain', md)
+    e.clipboardData?.setData('text/html', renderMarkdownHtml(md))
+  }
+
+  private onCut = (e: ClipboardEvent): void => {
+    e.preventDefault()
+    const start = Math.min(this.selection.anchor, this.selection.head)
+    const end = Math.max(this.selection.anchor, this.selection.head)
+    if (start === end) return
+
+    const md = this.text.slice(start, end)
+    e.clipboardData?.setData('text/plain', md)
+    e.clipboardData?.setData('text/html', renderMarkdownHtml(md))
+
+    const result: EditResult = {
+      text: applyEdit(this.text, start, end, ''),
+      selection: { anchor: start, head: start },
+    }
+    this.applyResult(result, 'deleteByCut')
+  }
+
+  // --- history (undo/redo) (SPEC §12.1) ----------------------------------
+
+  private undo(): void {
+    const snap = this.history.undo()
+    if (snap) {
+      this.text = snap.text
+      this.selection = snap.selection
+      this.update()
+      this.emitChange()
+    }
+  }
+
+  private redo(): void {
+    const snap = this.history.redo()
+    if (snap) {
+      this.text = snap.text
+      this.selection = snap.selection
+      this.update()
+      this.emitChange()
+    }
+  }
+
   // --- edit application ---------------------------------------------------
 
-  private applyResult(result: EditResult): void {
+  private applyResult(result: EditResult, kind: string): void {
     this.text = result.text
     this.selection = result.selection
+    this.history.push({ text: this.text, selection: this.selection }, kind)
     this.update()
     this.emitChange()
   }
@@ -296,6 +415,7 @@ export class Typemd {
   setValue(md: string): void {
     this.text = md
     this.selection = { anchor: md.length, head: md.length }
+    this.history.reset({ text: md, selection: this.selection })
     this.update()
     if (this.originalTextarea) this.originalTextarea.value = md
   }
@@ -313,15 +433,50 @@ export class Typemd {
     this.surface.focus()
   }
 
+  /**
+   * Execute a command programmatically (SPEC §13).
+   *
+   * Supported commands: `bold`, `italic`, `link`, `indent`, `outdent`,
+   * `undo`, `redo`.
+   */
+  exec(command: string): void {
+    switch (command) {
+      case 'bold':
+        this.applyResult(toggleBold(this.text, this.selection), 'bold')
+        break
+      case 'italic':
+        this.applyResult(toggleItalic(this.text, this.selection), 'italic')
+        break
+      case 'link':
+        this.applyResult(insertLink(this.text, this.selection), 'link')
+        break
+      case 'indent':
+        this.applyResult(indentLine(this.text, this.selection), 'indent')
+        break
+      case 'outdent':
+        this.applyResult(outdentLine(this.text, this.selection), 'outdent')
+        break
+      case 'undo':
+        this.undo()
+        break
+      case 'redo':
+        this.redo()
+        break
+    }
+  }
+
   destroy(): void {
     const el = this.surface.el
     el.removeEventListener('beforeinput', this.onBeforeInput)
+    el.removeEventListener('keydown', this.onKeyDown)
     el.removeEventListener('compositionstart', this.onCompositionStart)
     el.removeEventListener('compositionupdate', this.onCompositionUpdate)
     el.removeEventListener('compositionend', this.onCompositionEnd)
     el.removeEventListener('focus', this.onFocus)
     el.removeEventListener('blur', this.onBlur)
     el.removeEventListener('mousedown', this.onMouseDown)
+    el.removeEventListener('copy', this.onCopy)
+    el.removeEventListener('cut', this.onCut)
     document.removeEventListener('mouseup', this.onMouseUp)
     document.removeEventListener('selectionchange', this.onSelectionChange)
     el.remove()

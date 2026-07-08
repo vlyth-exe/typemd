@@ -358,4 +358,358 @@ describe('Typemd', () => {
   it('throws when mount() cannot find the target', () => {
     expect(() => Typemd.mount('#does-not-exist')).toThrow()
   })
+
+  // --- Phase 5: Commands, Clipboard, History -----------------------------
+
+  describe('format toggles via keydown', () => {
+    it('Cmd+B wraps selection with **', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 5 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, cancelable: true }))
+
+      expect(editor.getValue()).toBe('**hello**')
+      editor.destroy()
+    })
+
+    it('Cmd+B unwraps **bold**', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '**bold**' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 2, head: 6 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, cancelable: true }))
+
+      expect(editor.getValue()).toBe('bold')
+      editor.destroy()
+    })
+
+    it('Ctrl+I wraps selection with *', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 5 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'i', ctrlKey: true, cancelable: true }))
+
+      expect(editor.getValue()).toBe('*hello*')
+      editor.destroy()
+    })
+
+    it('Cmd+K inserts link template with selection', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 5 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, cancelable: true }))
+
+      expect(editor.getValue()).toBe('[hello]()')
+      editor.destroy()
+    })
+  })
+
+  describe('indent / outdent via Tab', () => {
+    it('Tab indents the current line', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 2, head: 2 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }))
+
+      expect(editor.getValue()).toBe('  hello')
+      editor.destroy()
+    })
+
+    it('Shift+Tab outdents', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '  hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 5, head: 5 })
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true }),
+      )
+
+      expect(editor.getValue()).toBe('hello')
+      editor.destroy()
+    })
+  })
+
+  describe('Enter in list', () => {
+    it('Enter continues a bullet list', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '- item' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 6, head: 6 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+
+      expect(editor.getValue()).toBe('- item\n- ')
+      editor.destroy()
+    })
+
+    it('Enter continues an ordered list by incrementing', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '1. item' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 7, head: 7 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+
+      expect(editor.getValue()).toBe('1. item\n2. ')
+      editor.destroy()
+    })
+
+    it('Enter on empty list item exits the list', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '- ' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 2, head: 2 })
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+
+      expect(editor.getValue()).toBe('')
+      editor.destroy()
+    })
+
+    it('Enter in a non-list inserts a newline via beforeinput', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 5, head: 5 })
+      // Keydown should NOT preventDefault (continueList returns null),
+      // so beforeinput fires and inserts \n.
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertParagraph',
+          cancelable: true,
+        }),
+      )
+
+      expect(editor.getValue()).toBe('hello\n')
+      editor.destroy()
+    })
+  })
+
+  describe('undo / redo', () => {
+    it('Cmd+Z undoes the last edit', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'hello',
+          cancelable: true,
+        }),
+      )
+      expect(editor.getValue()).toBe('hello')
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+      expect(editor.getValue()).toBe('')
+      editor.destroy()
+    })
+
+    it('Cmd+Shift+Z redoes', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'hi',
+          cancelable: true,
+        }),
+      )
+      // Undo
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+      expect(editor.getValue()).toBe('')
+      // Redo
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'z', metaKey: true, shiftKey: true, cancelable: true }),
+      )
+      expect(editor.getValue()).toBe('hi')
+      editor.destroy()
+    })
+
+    it('undo restores cursor position', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'hello',
+          cancelable: true,
+        }),
+      )
+      // After typing, cursor is at position 5.
+      expect(editor.getSelection()).toEqual({ anchor: 5, head: 5 })
+
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+      // After undo, cursor should be at position 0.
+      expect(editor.getSelection()).toEqual({ anchor: 0, head: 0 })
+      editor.destroy()
+    })
+
+    it('setValue resets undo history', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: '!',
+          cancelable: true,
+        }),
+      )
+
+      editor.setValue('new content')
+
+      // Undo should not go back to the old content.
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+      expect(editor.getValue()).toBe('new content')
+      editor.destroy()
+    })
+  })
+
+  describe('exec() programmatic API', () => {
+    it('exec("bold") wraps selection', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+
+      editor.setSelection({ anchor: 0, head: 5 })
+      editor.exec('bold')
+
+      expect(editor.getValue()).toBe('**hello**')
+      editor.destroy()
+    })
+
+    it('exec("undo") / exec("redo")', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+
+      editor.exec('bold')
+      // Text is now ****, cursor at 2
+      expect(editor.getValue()).toBe('****')
+
+      editor.exec('undo')
+      expect(editor.getValue()).toBe('')
+
+      editor.exec('redo')
+      expect(editor.getValue()).toBe('****')
+      editor.destroy()
+    })
+  })
+
+  describe('clipboard', () => {
+    // jsdom 24 does not define ClipboardEvent, so we create a plain Event
+    // with a mocked clipboardData.
+    function createClipboardEvent(type: 'copy' | 'cut'): Event {
+      const event = new Event(type, { cancelable: true })
+      const data: Record<string, string> = {}
+      Object.defineProperty(event, 'clipboardData', {
+        value: {
+          setData: (mime: string, value: string) => {
+            data[mime] = value
+          },
+          getData: (mime: string) => data[mime] ?? '',
+        },
+        configurable: true,
+      })
+      return event
+    }
+
+    function getClipboardData(event: Event): { getData: (mime: string) => string } {
+      return (event as unknown as { clipboardData: { getData: (mime: string) => string } })
+        .clipboardData
+    }
+
+    it('copy sets text/plain to the selected markdown', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '**bold** and normal' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 8 }) // "**bold**"
+      const event = createClipboardEvent('copy')
+      el.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(true)
+      expect(getClipboardData(event).getData('text/plain')).toBe('**bold**')
+      editor.destroy()
+    })
+
+    it('copy sets text/html to rendered HTML', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '**bold**' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 8 })
+      const event = createClipboardEvent('copy')
+      el.dispatchEvent(event)
+
+      const html = getClipboardData(event).getData('text/html')
+      expect(html).toBeTruthy()
+      // The rendered HTML should contain a <strong> element.
+      expect(html).toContain('<strong')
+      editor.destroy()
+    })
+
+    it('cut deletes the selection after copying', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello world' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 0, head: 5 }) // "hello"
+      const event = createClipboardEvent('cut')
+      el.dispatchEvent(event)
+
+      expect(getClipboardData(event).getData('text/plain')).toBe('hello')
+      expect(editor.getValue()).toBe(' world')
+      editor.destroy()
+    })
+
+    it('copy on collapsed selection does nothing', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      editor.setSelection({ anchor: 2, head: 2 })
+      const event = createClipboardEvent('copy')
+      el.dispatchEvent(event)
+
+      expect(getClipboardData(event).getData('text/plain')).toBe('')
+      editor.destroy()
+    })
+  })
 })
