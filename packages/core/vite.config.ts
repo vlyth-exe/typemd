@@ -23,5 +23,6 @@ export default defineConfig({
       formats: ['es', 'umd'],
       fileName: (format) => `typemd.${format}.js`,
     },
+    sourcemap: true,
   },
 })

@@ -6,8 +6,8 @@ deliverables and acceptance criteria, a risk register, and a testing strategy.
 
 | Field   | Value              |
 | ------- | ------------------ |
-| Version | 0.1.0 (draft)      |
-| Status  | Pre-implementation |
+| Version | 0.1.0              |
+| Status  | Core complete (M4) |
 
 ---
 
@@ -265,21 +265,24 @@ and keeps an internal `text` string correct — _before_ any rendering.
 
 ---
 
-### Phase 7 — Packaging, Theming, Docs _(≈ 2 days)_
+### Phase 7 — Packaging, Theming, Docs _(≈ 2 days)_ ✅
 
 **Deliverables**
 
-- Vite library build: ESM + UMD + `.d.ts`.
-- `typemd.css` with full CSS-variable theming; light/dark/auto presets.
-- `README.md` with quick start + API reference.
-- Demo site (playground) deployed (GitHub Pages).
-- npm publish (private/preview first).
+- Vite library build: ESM + UMD + `.d.ts` + source maps.
+- `typemd.css` with full CSS-variable theming; light/dark/auto presets
+  (`auto` via `prefers-color-scheme`).
+- `README.md` with quick start + full API reference + theming variable table.
+- `LICENSE` (MIT) + `CHANGELOG.md`.
+- Demo site (playground) deployed via GitHub Pages.
+- npm publish-ready (`publishConfig`, `prepack`/`postpack` for monorepo file copy).
 
 **Acceptance**
 
-- `pnpm build` produces `dist/` with types.
+- `pnpm build` produces `dist/` with types + source maps.
 - Consuming in a fresh Vite project via `npm link` works.
-- Theme switch in playground flips light/dark via CSS variables only.
+- Theme switch in playground flips light/dark/auto via CSS variables only.
+- `npm publish --dry-run` includes `README.md`, `LICENSE`, and `dist/`.
 
 ---
 
@@ -346,13 +349,13 @@ and keeps an internal `text` string correct — _before_ any rendering.
 
 ## 6. Milestones (shippable)
 
-| Milestone | Phases | What you can show                             |
-| --------- | ------ | --------------------------------------------- |
-| **M1**    | 0–2    | Raw-markdown editor with a stable cursor      |
-| **M2**    | 3–4    | Obsidian-style live preview                   |
-| **M3**    | 5–6    | Usable library: undo, clipboard, textarea API |
-| **M4**    | 7      | Publishable npm package + theming + docs      |
-| **M5**    | 8      | Extensible platform (tables, math, etc.)      |
+| Milestone | Phases | What you can show                             | Status   |
+| --------- | ------ | --------------------------------------------- | -------- |
+| **M1**    | 0–2    | Raw-markdown editor with a stable cursor      | ✅ Done  |
+| **M2**    | 3–4    | Obsidian-style live preview                   | ✅ Done  |
+| **M3**    | 5–6    | Usable library: undo, clipboard, textarea API | ✅ Done  |
+| **M4**    | 7      | Publishable npm package + theming + docs      | ✅ Done  |
+| **M5**    | 8      | Extensible platform (tables, math, etc.)      | Planned  |
 
 **M1 is the most important milestone.** Everything before it is risk reduction;
 everything after it is feature accrual on a proven core.
@@ -361,18 +364,19 @@ everything after it is feature accrual on a proven core.
 
 ## 7. Open Decisions (resolve before/within each phase)
 
-- [ ] UTF-16 code units vs code points as the position unit — decide in Phase 2.
+- [x] UTF-16 code units vs code points as the position unit — decided: UTF-16 code units (Phase 2).
 - [ ] Adopt `markdown-it` in Phase 8 vs keep hand-written — decide after
       correctness gaps appear.
-- [ ] Intra-editor drag/drop: support or disable in v0.1 — lean disable.
-- [ ] HTML-to-markdown paste conversion: scope to v0.3.
-- [ ] License (MIT vs Apache-2.0) — decide before publish.
-- [ ] Branding/visual identity for the demo site.
+- [x] Intra-editor drag/drop: support or disable in v0.1 — disabled.
+- [x] HTML-to-markdown paste conversion: scoped to v0.3.
+- [x] License (MIT vs Apache-2.0) — decided: MIT.
+- [x] Branding/visual identity for the demo site — minimal wordmark + version badge, no custom logo.
 
 ---
 
 ## 8. Immediate Next Action
 
-Scaffold the repo (Phase 0) and begin the Phase 1 input spike. The single
-highest-value artifact is a working `beforeinput` loop that keeps `text`
-correct with IME handled — everything downstream depends on it.
+Phases 0–7 are complete (M1–M4). The next highest-value work is Phase 8 —
+Extensions & Hardening: adopt `markdown-it` for CommonMark compliance, build
+the extension system (tables, math, syntax highlight, search), and harden
+mobile + accessibility.

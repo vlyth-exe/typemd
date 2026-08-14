@@ -1,14 +1,44 @@
+/* =========================================================================
+   TYPEmd — base stylesheet with CSS-variable theming (SPEC §15)
+
+   All visual values are exposed as CSS custom properties under the `.typemd`
+   scope, prefixed `--typemd-`. Three built-in presets: light, dark, auto.
+   Consumers override by setting CSS variables — no rebuild required.
+   ========================================================================= */
+
+/* --- Light theme (default) ---------------------------------------------- */
+
 .typemd {
+  /* surface */
   --typemd-bg: #ffffff;
   --typemd-fg: #1e1e1e;
-  --typemd-accent: #7c3aed;
-  --typemd-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --typemd-border: #e0e0e0;
+  --typemd-border-width: 1px;
   --typemd-radius: 8px;
   --typemd-padding: 12px 16px;
+  --typemd-line-height: 1.6;
+  --typemd-font-size: 15px;
+  --typemd-font-sans: system-ui, -apple-system, sans-serif;
+  --typemd-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --typemd-placeholder: #999;
+
+  /* accent + element colors */
+  --typemd-accent: #7c3aed;
+  --typemd-heading-color: inherit;
+  --typemd-heading-scale: 1.25;
+  --typemd-code-bg: rgba(128, 128, 128, 0.12);
+  --typemd-code-fg: inherit;
+  --typemd-link-color: var(--typemd-accent);
+  --typemd-quote-border: var(--typemd-accent);
+  --typemd-hr-color: var(--typemd-accent);
+  --typemd-marker-dim-opacity: 0.4;
 
   background: var(--typemd-bg);
   color: var(--typemd-fg);
-  font-family: var(--typemd-font-mono);
+  font-family: var(--typemd-font-sans);
+  font-size: var(--typemd-font-size);
+  line-height: var(--typemd-line-height);
+  border: var(--typemd-border-width) solid var(--typemd-border);
   border-radius: var(--typemd-radius);
   padding: var(--typemd-padding);
   min-height: 200px;
@@ -20,26 +50,54 @@
   word-break: break-word;
 }
 
+/* --- Dark theme --------------------------------------------------------- */
+
 .typemd[data-theme='dark'] {
   --typemd-bg: #1e1e1e;
   --typemd-fg: #d4d4d4;
+  --typemd-border: #3e3e3e;
+  --typemd-accent: #a78bfa;
+  --typemd-heading-color: #f0f0f0;
+  --typemd-code-bg: rgba(255, 255, 255, 0.08);
+  --typemd-placeholder: #666;
 }
+
+/* --- Auto theme (follows prefers-color-scheme) -------------------------- */
 
 .typemd[data-theme='auto'] {
-  /* prefers-color-scheme handling arrives with theming phase */
-  color: inherit;
+  /* inherits light defaults */
 }
 
-/* --- Hidden markers (Phase 3) ----------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  .typemd[data-theme='auto'] {
+    --typemd-bg: #1e1e1e;
+    --typemd-fg: #d4d4d4;
+    --typemd-border: #3e3e3e;
+    --typemd-accent: #a78bfa;
+    --typemd-heading-color: #f0f0f0;
+    --typemd-code-bg: rgba(255, 255, 255, 0.08);
+    --typemd-placeholder: #666;
+  }
+}
+
+/* --- Placeholder (Phase 6) ---------------------------------------------- */
+
+.typemd[data-placeholder][data-empty] .typemd-inner::before {
+  content: attr(data-placeholder);
+  color: var(--typemd-placeholder);
+  pointer-events: none;
+}
+
+/* --- Hidden markers (Phase 3) ------------------------------------------- */
 
 .typemd-hidden {
   display: none;
 }
 
-/* --- Dimmed markers (reveal-on-focus) --------------------------------- */
+/* --- Dimmed markers (reveal-on-focus) ----------------------------------- */
 
 .typemd-dim {
-  opacity: 0.4;
+  opacity: var(--typemd-marker-dim-opacity);
 }
 
 /* --- Block-level styling ----------------------------------------------- */
@@ -47,21 +105,24 @@
 .typemd [data-block='heading'] {
   font-weight: 700;
   line-height: 1.3;
+  color: var(--typemd-heading-color);
 }
 .typemd [data-block='heading'][data-level='1'] {
-  font-size: 1.75em;
+  font-size: calc(
+    1em * var(--typemd-heading-scale) * var(--typemd-heading-scale) * var(--typemd-heading-scale)
+  );
 }
 .typemd [data-block='heading'][data-level='2'] {
-  font-size: 1.5em;
+  font-size: calc(1em * var(--typemd-heading-scale) * var(--typemd-heading-scale));
 }
 .typemd [data-block='heading'][data-level='3'] {
-  font-size: 1.3em;
+  font-size: calc(1em * var(--typemd-heading-scale) * 1.04);
 }
 .typemd [data-block='heading'][data-level='4'] {
-  font-size: 1.2em;
+  font-size: calc(1em * var(--typemd-heading-scale));
 }
 .typemd [data-block='heading'][data-level='5'] {
-  font-size: 1.1em;
+  font-size: calc(1em * var(--typemd-heading-scale) * 0.88);
 }
 .typemd [data-block='heading'][data-level='6'] {
   font-size: 1em;
@@ -70,14 +131,15 @@
 .typemd [data-block='code-block'] {
   display: block;
   font-family: var(--typemd-font-mono);
-  background: rgba(128, 128, 128, 0.12);
+  background: var(--typemd-code-bg);
+  color: var(--typemd-code-fg);
   border-radius: 4px;
   padding: 2px 6px;
   margin: 0.5em 0;
 }
 
 .typemd [data-block='blockquote'] {
-  border-left: 3px solid var(--typemd-accent);
+  border-left: 3px solid var(--typemd-quote-border);
   padding-left: 12px;
   opacity: 0.9;
 }
@@ -89,7 +151,7 @@
 .typemd [data-block='hr'] {
   display: inline-block;
   width: 100%;
-  border-top: 2px solid var(--typemd-accent);
+  border-top: 2px solid var(--typemd-hr-color);
   color: transparent;
 }
 
@@ -105,13 +167,158 @@
 
 .typemd code {
   font-family: var(--typemd-font-mono);
-  background: rgba(128, 128, 128, 0.12);
+  background: var(--typemd-code-bg);
+  color: var(--typemd-code-fg);
   border-radius: 3px;
   padding: 1px 3px;
 }
 
 .typemd a {
-  color: var(--typemd-accent);
+  color: var(--typemd-link-color);
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* --- WYSIWYG mode hint ------------------------------------------------- */
+
+.typemd[data-mode='wysiwyg'] {
+  /* Markers are always hidden via JS (decorate never receives selection).
+     This attribute is purely for consumer CSS hooks. */
+}
+
+/* --- Toolbar ----------------------------------------------------------- */
+
+.typemd-toolbar {
+  --typemd-bg: #ffffff;
+  --typemd-fg: #1e1e1e;
+  --typemd-border: #e0e0e0;
+  --typemd-accent: #7c3aed;
+  --typemd-toolbar-btn-bg: transparent;
+  --typemd-toolbar-btn-bg-hover: rgba(128, 128, 128, 0.12);
+  --typemd-toolbar-btn-active: rgba(124, 58, 237, 0.15);
+
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 4px 6px;
+  background: var(--typemd-bg);
+  border: 1px solid var(--typemd-border);
+  border-bottom: none;
+  border-radius: var(--typemd-radius, 8px) var(--typemd-radius, 8px) 0 0;
+  font-family: var(--typemd-font-sans, system-ui, sans-serif);
+  font-size: 0.85rem;
+}
+
+.typemd-toolbar[data-theme='dark'] {
+  --typemd-bg: #1e1e1e;
+  --typemd-fg: #d4d4d4;
+  --typemd-border: #3e3e3e;
+  --typemd-accent: #a78bfa;
+  --typemd-toolbar-btn-bg-hover: rgba(255, 255, 255, 0.08);
+  --typemd-toolbar-btn-active: rgba(167, 139, 250, 0.2);
+}
+
+@media (prefers-color-scheme: dark) {
+  .typemd-toolbar[data-theme='auto'] {
+    --typemd-bg: #1e1e1e;
+    --typemd-fg: #d4d4d4;
+    --typemd-border: #3e3e3e;
+    --typemd-accent: #a78bfa;
+    --typemd-toolbar-btn-bg-hover: rgba(255, 255, 255, 0.08);
+    --typemd-toolbar-btn-active: rgba(167, 139, 250, 0.2);
+  }
+}
+
+.typemd-toolbar .typemd-toolbar-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--typemd-border);
+  margin: 0 4px;
+}
+
+.typemd-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: var(--typemd-toolbar-btn-bg);
+  color: var(--typemd-fg);
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.1s;
+}
+
+.typemd-toolbar-btn:hover {
+  background: var(--typemd-toolbar-btn-bg-hover);
+}
+
+.typemd-toolbar-btn:active {
+  background: var(--typemd-toolbar-btn-active);
+}
+
+.typemd-toolbar-btn.active {
+  background: var(--typemd-toolbar-btn-active);
+  color: var(--typemd-accent);
+  font-weight: 600;
+}
+
+/* When a toolbar is present, the surface rounds only the bottom corners. */
+.typemd-toolbar + .typemd {
+  border-radius: 0 0 var(--typemd-radius, 8px) var(--typemd-radius, 8px);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* --- Context menu ------------------------------------------------------ */
+
+.typemd-context-menu {
+  position: fixed;
+  z-index: 10000;
+  min-width: 160px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 0.85rem;
+}
+
+.typemd-context-menu .typemd-context-menu-sep {
+  height: 1px;
+  background: #e0e0e0;
+  margin: 4px 0;
+}
+
+.typemd-context-menu-item {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #1e1e1e;
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.typemd-context-menu-item:hover {
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.typemd-context-menu-item.active {
+  color: #7c3aed;
+  font-weight: 600;
 }

@@ -77,6 +77,12 @@ export interface Decoration {
 export interface TypemdOptions {
   initialValue?: string
   theme?: 'auto' | 'light' | 'dark' | string
+  /** Editor mode: `'live'` (Obsidian-style reveal-on-focus) or `'wysiwyg'` (always hide raw syntax). */
+  mode?: 'live' | 'wysiwyg'
+  /** Show a formatting toolbar above the editor. */
+  toolbar?: boolean
+  /** Enable right-click context menu with formatting options. */
+  contextMenu?: boolean
   placeholder?: string
   readOnly?: boolean
   spellcheck?: boolean

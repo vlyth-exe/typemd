@@ -6,6 +6,8 @@ export interface SurfaceOptions {
   readOnly: boolean
   spellcheck: boolean
   theme: string
+  placeholder?: string
+  mode?: 'live' | 'wysiwyg'
 }
 
 /**
@@ -34,6 +36,8 @@ export class EditingSurface {
     el.setAttribute('autocorrect', 'off')
     el.setAttribute('autocomplete', 'off')
     el.setAttribute('autocapitalize', 'off')
+    if (opts.placeholder) el.setAttribute('data-placeholder', opts.placeholder)
+    if (opts.mode === 'wysiwyg') el.setAttribute('data-mode', 'wysiwyg')
 
     const inner = document.createElement('div')
     inner.className = 'typemd-inner'

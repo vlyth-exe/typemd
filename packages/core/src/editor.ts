@@ -12,9 +12,19 @@ import {
 import { tokenize } from './tokenize'
 import { decorate } from './decorate/decorator'
 import { History } from './history/history'
-import { toggleBold, toggleItalic, insertLink } from './commands/format'
-import { indentLine, outdentLine, continueList } from './commands/line'
+import { toggleBold, toggleItalic, toggleCode, insertLink } from './commands/format'
+import {
+  indentLine,
+  outdentLine,
+  continueList,
+  toggleHeading,
+  toggleBulletList,
+  toggleOrderedList,
+  toggleBlockquote,
+} from './commands/line'
 import { renderMarkdownHtml } from './surface/clipboard'
+import { Toolbar } from './toolbar/toolbar'
+import { ContextMenu } from './toolbar/context-menu'
 
 /**
  * Typemd — a live, Obsidian-style markdown editor.
@@ -42,10 +52,20 @@ export class Typemd {
   private lastFocusLine: { start: number; end: number } | null = null
   private history: History
   private suppressSelectionChange = false
+  private listeners = new Map<string, Set<(...args: never[]) => void>>()
+  private toolbar: Toolbar | null = null
+  private contextMenu: ContextMenu | null = null
+
+  static readonly version = '0.1.0'
 
   constructor(host: HTMLElement, options: TypemdOptions = {}) {
     this.host = host
     this.options = options
+
+    if (options.onChange) this.on('change', options.onChange)
+    if (options.onSelectionChange) this.on('selectionChange', options.onSelectionChange)
+    if (options.onFocus) this.on('focus', options.onFocus)
+    if (options.onBlur) this.on('blur', options.onBlur)
 
     if (host instanceof HTMLTextAreaElement) {
       this.originalTextarea = host
@@ -61,6 +81,8 @@ export class Typemd {
       readOnly: options.readOnly ?? false,
       spellcheck: options.spellcheck ?? false,
       theme: options.theme ?? 'auto',
+      placeholder: options.placeholder,
+      mode: options.mode,
     })
     this.update()
 
@@ -68,9 +90,21 @@ export class Typemd {
       this.bindEvents()
     }
 
+    // Optional toolbar (sibling of the surface, before it).
+    if (options.toolbar && !options.readOnly) {
+      this.toolbar = new Toolbar(this, options.theme ?? 'auto')
+    }
+
+    // Optional context menu.
+    if (options.contextMenu && !options.readOnly) {
+      this.contextMenu = new ContextMenu(this, this.surface.el)
+    }
+
     if (this.originalTextarea) {
+      if (this.toolbar) this.host.after(this.toolbar.el)
       this.host.after(this.surface.el)
     } else {
+      if (this.toolbar) this.host.appendChild(this.toolbar.el)
       this.host.appendChild(this.surface.el)
     }
   }
@@ -82,10 +116,13 @@ export class Typemd {
    */
   private update(): void {
     const blocks = tokenize(this.text)
-    const decorations = decorate(blocks, this.text, this.focused ? this.selection : undefined)
+    // In WYSIWYG mode, never pass selection to decorate — markers stay hidden.
+    const sel = this.focused && this.options.mode !== 'wysiwyg' ? this.selection : undefined
+    const decorations = decorate(blocks, this.text, sel)
     this.surface.render(this.text, blocks, decorations)
     if (this.focused) this.surface.setSelection(this.selection)
     this.lastFocusLine = this.focused ? this.focusLineRange(this.selection) : null
+    this.surface.el.toggleAttribute('data-empty', this.text.length === 0)
   }
 
   // --- event wiring -------------------------------------------------------
@@ -190,7 +227,8 @@ export class Typemd {
   private renderComposition(): void {
     const display = compositionDisplay(this.text, this.composition)
     const blocks = tokenize(display)
-    const decorations = decorate(blocks, display, this.focused ? this.selection : undefined)
+    const sel = this.focused && this.options.mode !== 'wysiwyg' ? this.selection : undefined
+    const decorations = decorate(blocks, display, sel)
     this.surface.render(display, blocks, decorations)
   }
 
@@ -198,7 +236,7 @@ export class Typemd {
 
   private onFocus = (): void => {
     this.focused = true
-    this.options.onFocus?.()
+    this.emit('focus')
     // Read the current cursor position before re-rendering — otherwise
     // update()'s setSelection would override the click position with
     // the stale stored selection.
@@ -212,7 +250,7 @@ export class Typemd {
 
   private onBlur = (): void => {
     this.focused = false
-    this.options.onBlur?.()
+    this.emit('blur')
     this.update()
   }
 
@@ -254,7 +292,7 @@ export class Typemd {
     if (newSel.anchor === this.selection.anchor && newSel.head === this.selection.head) return
 
     this.selection = newSel
-    this.options.onSelectionChange?.(newSel)
+    this.emit('selectionChange', newSel)
 
     // Only re-render when the set of focused lines changes.
     const newRange = this.focusLineRange(newSel)
@@ -420,9 +458,17 @@ export class Typemd {
     this.emitChange()
   }
 
+  private emit(event: string, ...args: unknown[]): void {
+    const set = this.listeners.get(event)
+    if (!set) return
+    for (const cb of [...set]) {
+      ;(cb as (...args: unknown[]) => void)(...args)
+    }
+  }
+
   private emitChange(): void {
     if (this.originalTextarea) this.originalTextarea.value = this.text
-    this.options.onChange?.(this.text)
+    this.emit('change', this.text)
   }
 
   // --- public API ---------------------------------------------------------
@@ -431,12 +477,13 @@ export class Typemd {
     return this.text
   }
 
-  setValue(md: string): void {
+  setValue(md: string, opts?: { silent?: boolean }): void {
     this.text = md
     this.selection = { anchor: md.length, head: md.length }
     this.history.reset({ text: md, selection: this.selection })
     this.update()
     if (this.originalTextarea) this.originalTextarea.value = md
+    if (!opts?.silent) this.emit('change', md)
   }
 
   getSelection(): EditorSelection {
@@ -452,11 +499,82 @@ export class Typemd {
     this.surface.focus()
   }
 
+  on(event: 'change', cb: (md: string) => void): () => void
+  on(event: 'selectionChange', cb: (sel: EditorSelection) => void): () => void
+  on(event: 'focus' | 'blur', cb: () => void): () => void
+  on(event: string, cb: (...args: never[]) => void): () => void {
+    let set = this.listeners.get(event)
+    if (!set) {
+      set = new Set()
+      this.listeners.set(event, set)
+    }
+    set.add(cb)
+    return () => this.off(event, cb)
+  }
+
+  off(event: string, cb: (...args: never[]) => void): void {
+    this.listeners.get(event)?.delete(cb)
+  }
+
+  /**
+   * Return the set of formatting marks active at the current cursor position.
+   *
+   * Used by the toolbar and context menu to highlight active buttons. Returns
+   * mark names: `bold`, `italic`, `code`, `link`, `heading1`–`heading3`,
+   * `bulletList`, `orderedList`, `quote`.
+   */
+  getActiveMarks(): Set<string> {
+    const marks = new Set<string>()
+    const pos = Math.min(this.selection.anchor, this.selection.head)
+    const blocks = tokenize(this.text)
+
+    for (const block of blocks) {
+      if (pos < block.start || pos > block.end) continue
+
+      if (block.type === 'heading') {
+        const level = block.level ?? 1
+        if (level >= 1 && level <= 3) marks.add(`heading${level}`)
+        else if (level > 3) marks.add('heading3') // collapse H4–H6 into H3 for toolbar
+      } else if (block.type === 'blockquote') {
+        marks.add('quote')
+      } else if (block.type === 'list-item') {
+        const marker = block.marker ?? ''
+        if (/^[-*+]/.test(marker)) marks.add('bulletList')
+        else if (/^\d/.test(marker)) marks.add('orderedList')
+      }
+
+      // Check inline children.
+      if (block.children) {
+        for (const child of block.children) {
+          if (pos < child.start || pos > child.end) continue
+          switch (child.type) {
+            case 'strong':
+              marks.add('bold')
+              break
+            case 'em':
+              marks.add('italic')
+              break
+            case 'code-inline':
+              marks.add('code')
+              break
+            case 'link':
+            case 'image':
+              marks.add('link')
+              break
+          }
+        }
+      }
+    }
+
+    return marks
+  }
+
   /**
    * Execute a command programmatically (SPEC §13).
    *
-   * Supported commands: `bold`, `italic`, `link`, `indent`, `outdent`,
-   * `undo`, `redo`.
+   * Supported commands: `bold`, `italic`, `code`, `link`, `heading1`,
+   * `heading2`, `heading3`, `bulletList`, `orderedList`, `quote`,
+   * `indent`, `outdent`, `undo`, `redo`.
    */
   exec(command: string): void {
     switch (command) {
@@ -466,8 +584,29 @@ export class Typemd {
       case 'italic':
         this.applyResult(toggleItalic(this.text, this.selection), 'italic')
         break
+      case 'code':
+        this.applyResult(toggleCode(this.text, this.selection), 'code')
+        break
       case 'link':
         this.applyResult(insertLink(this.text, this.selection), 'link')
+        break
+      case 'heading1':
+        this.applyResult(toggleHeading(this.text, this.selection, 1), 'heading')
+        break
+      case 'heading2':
+        this.applyResult(toggleHeading(this.text, this.selection, 2), 'heading')
+        break
+      case 'heading3':
+        this.applyResult(toggleHeading(this.text, this.selection, 3), 'heading')
+        break
+      case 'bulletList':
+        this.applyResult(toggleBulletList(this.text, this.selection), 'bulletList')
+        break
+      case 'orderedList':
+        this.applyResult(toggleOrderedList(this.text, this.selection), 'orderedList')
+        break
+      case 'quote':
+        this.applyResult(toggleBlockquote(this.text, this.selection), 'quote')
         break
       case 'indent':
         this.applyResult(indentLine(this.text, this.selection), 'indent')
@@ -498,6 +637,8 @@ export class Typemd {
     el.removeEventListener('cut', this.onCut)
     document.removeEventListener('mouseup', this.onMouseUp)
     document.removeEventListener('selectionchange', this.onSelectionChange)
+    this.toolbar?.destroy()
+    this.contextMenu?.destroy()
     el.remove()
     if (this.originalTextarea) this.originalTextarea.hidden = false
   }

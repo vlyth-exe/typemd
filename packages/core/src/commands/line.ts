@@ -168,8 +168,7 @@ export function continueList(text: string, sel: EditorSelection): EditResult | n
 
   // Empty item: exit the list by removing the marker.
   if (content.trim().length === 0) {
-    const newText =
-      text.slice(0, currentLine.start) + text.slice(currentLine.start + marker.length)
+    const newText = text.slice(0, currentLine.start) + text.slice(currentLine.start + marker.length)
     const cursor = currentLine.start
     return { text: newText, selection: { anchor: cursor, head: cursor } }
   }
@@ -181,4 +180,169 @@ export function continueList(text: string, sel: EditorSelection): EditResult | n
   const newText = text.slice(0, start) + insert + text.slice(end)
   const caret = start + insert.length
   return { text: newText, selection: { anchor: caret, head: caret } }
+}
+
+// --- Block-level toggle commands -----------------------------------------
+
+const HEADING_RE = /^(#{1,6})\s?/
+const BLOCKQUOTE_PREFIX_RE = /^>{1,}\s?/
+
+/** Find the line containing the cursor position. */
+function findCurrentLine(text: string, pos: number): { line: Line; lines: Line[] } | null {
+  const lines = splitLines(text)
+  for (const line of lines) {
+    if (line.start <= pos && line.end >= pos) return { line, lines }
+  }
+  return null
+}
+
+/** Adjust a position after a prefix change on its line. */
+function adjustAfterPrefixChange(
+  pos: number,
+  lineStart: number,
+  oldPrefixLen: number,
+  newPrefixLen: number,
+): number {
+  if (pos < lineStart) return pos
+  if (pos <= lineStart + oldPrefixLen) return lineStart + newPrefixLen
+  return pos + (newPrefixLen - oldPrefixLen)
+}
+
+/**
+ * Toggle a heading marker at the cursor's line.
+ *
+ * - If the line is already the target level, remove the heading marker.
+ * - If it's a different level (or not a heading), set the target level,
+ *   replacing any existing block marker (bullet, ordered, quote).
+ */
+export function toggleHeading(text: string, sel: EditorSelection, level: number): EditResult {
+  const pos = Math.min(sel.anchor, sel.head)
+  const ctx = findCurrentLine(text, pos)
+  if (!ctx) return { text, selection: sel }
+
+  const { line } = ctx
+  const headingMatch = line.text.match(HEADING_RE)
+  const oldLevel = headingMatch ? headingMatch[1]!.length : 0
+
+  // Strip any existing block marker.
+  let oldMarker = ''
+  if (headingMatch) oldMarker = headingMatch[0]
+  else {
+    const bulletMatch = line.text.match(BULLET_RE)
+    const orderedMatch = line.text.match(ORDERED_RE)
+    const quoteMatch = line.text.match(BLOCKQUOTE_PREFIX_RE)
+    if (bulletMatch) oldMarker = bulletMatch[0]
+    else if (orderedMatch) oldMarker = orderedMatch[0]
+    else if (quoteMatch) oldMarker = quoteMatch[0]
+  }
+
+  // Same level → remove. Different level or not a heading → set.
+  const newMarker = oldLevel === level ? '' : '#'.repeat(level) + ' '
+  const newText =
+    text.slice(0, line.start) + newMarker + line.text.slice(oldMarker.length) + text.slice(line.end)
+
+  const adjust = (p: number): number =>
+    adjustAfterPrefixChange(p, line.start, oldMarker.length, newMarker.length)
+
+  return {
+    text: newText,
+    selection: { anchor: adjust(sel.anchor), head: adjust(sel.head) },
+  }
+}
+
+/** Toggle a bullet list marker (`- `) at the cursor's line. */
+export function toggleBulletList(text: string, sel: EditorSelection): EditResult {
+  const pos = Math.min(sel.anchor, sel.head)
+  const ctx = findCurrentLine(text, pos)
+  if (!ctx) return { text, selection: sel }
+
+  const { line } = ctx
+  const bulletMatch = line.text.match(BULLET_RE)
+  const orderedMatch = line.text.match(ORDERED_RE)
+  const headingMatch = line.text.match(HEADING_RE)
+  const quoteMatch = line.text.match(BLOCKQUOTE_PREFIX_RE)
+
+  // Strip any existing block marker.
+  let oldMarker = ''
+  if (bulletMatch) oldMarker = bulletMatch[0]
+  else if (orderedMatch) oldMarker = orderedMatch[0]
+  else if (headingMatch) oldMarker = headingMatch[0]
+  else if (quoteMatch) oldMarker = quoteMatch[0]
+
+  // If already a bullet, remove it. Otherwise add `- `.
+  const newMarker = bulletMatch ? '' : '- '
+  const content = line.text.slice(oldMarker.length)
+  const newText = text.slice(0, line.start) + newMarker + content + text.slice(line.end)
+
+  const adjust = (p: number): number =>
+    adjustAfterPrefixChange(p, line.start, oldMarker.length, newMarker.length)
+
+  return {
+    text: newText,
+    selection: { anchor: adjust(sel.anchor), head: adjust(sel.head) },
+  }
+}
+
+/** Toggle an ordered list marker (`1. `) at the cursor's line. */
+export function toggleOrderedList(text: string, sel: EditorSelection): EditResult {
+  const pos = Math.min(sel.anchor, sel.head)
+  const ctx = findCurrentLine(text, pos)
+  if (!ctx) return { text, selection: sel }
+
+  const { line } = ctx
+  const bulletMatch = line.text.match(BULLET_RE)
+  const orderedMatch = line.text.match(ORDERED_RE)
+  const headingMatch = line.text.match(HEADING_RE)
+  const quoteMatch = line.text.match(BLOCKQUOTE_PREFIX_RE)
+
+  let oldMarker = ''
+  if (orderedMatch) oldMarker = orderedMatch[0]
+  else if (bulletMatch) oldMarker = bulletMatch[0]
+  else if (headingMatch) oldMarker = headingMatch[0]
+  else if (quoteMatch) oldMarker = quoteMatch[0]
+
+  // If already ordered, remove it. Otherwise add `1. `.
+  const newMarker = orderedMatch ? '' : '1. '
+  const content = line.text.slice(oldMarker.length)
+  const newText = text.slice(0, line.start) + newMarker + content + text.slice(line.end)
+
+  const adjust = (p: number): number =>
+    adjustAfterPrefixChange(p, line.start, oldMarker.length, newMarker.length)
+
+  return {
+    text: newText,
+    selection: { anchor: adjust(sel.anchor), head: adjust(sel.head) },
+  }
+}
+
+/** Toggle a blockquote marker (`> `) at the cursor's line. */
+export function toggleBlockquote(text: string, sel: EditorSelection): EditResult {
+  const pos = Math.min(sel.anchor, sel.head)
+  const ctx = findCurrentLine(text, pos)
+  if (!ctx) return { text, selection: sel }
+
+  const { line } = ctx
+  const quoteMatch = line.text.match(BLOCKQUOTE_PREFIX_RE)
+  const bulletMatch = line.text.match(BULLET_RE)
+  const orderedMatch = line.text.match(ORDERED_RE)
+  const headingMatch = line.text.match(HEADING_RE)
+
+  let oldMarker = ''
+  if (quoteMatch) oldMarker = quoteMatch[0]
+  else if (bulletMatch) oldMarker = bulletMatch[0]
+  else if (orderedMatch) oldMarker = orderedMatch[0]
+  else if (headingMatch) oldMarker = headingMatch[0]
+
+  // If already a quote, remove it. Otherwise add `> `.
+  const newMarker = quoteMatch ? '' : '> '
+  const content = line.text.slice(oldMarker.length)
+  const newText = text.slice(0, line.start) + newMarker + content + text.slice(line.end)
+
+  const adjust = (p: number): number =>
+    adjustAfterPrefixChange(p, line.start, oldMarker.length, newMarker.length)
+
+  return {
+    text: newText,
+    selection: { anchor: adjust(sel.anchor), head: adjust(sel.head) },
+  }
 }

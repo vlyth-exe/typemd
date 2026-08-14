@@ -3,28 +3,126 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>TYPEmd Playground</title>
+    <title>TYPEmd — Live Markdown Editor</title>
+    <meta
+      name="description"
+      content="A from-scratch, framework-agnostic JavaScript library for building live, Obsidian-style markdown editors."
+    />
     <style>
+      :root {
+        --page-bg: #f6f8fa;
+        --page-fg: #1e1e1e;
+        --page-border: #d0d7de;
+        --page-muted: #656d76;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --page-bg: #0d1117;
+          --page-fg: #c9d1d9;
+          --page-border: #30363d;
+          --page-muted: #8b949e;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
       body {
-        font-family: system-ui, sans-serif;
-        max-width: 720px;
-        margin: 40px auto;
-        padding: 0 16px;
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: var(--page-bg);
+        color: var(--page-fg);
+        margin: 0;
+        padding: 0;
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 40px 16px 80px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 32px;
       }
       h1 {
-        font-size: 1.5rem;
+        font-size: 1.75rem;
+        margin: 0;
+        font-weight: 700;
+      }
+      h1 .accent {
+        color: #7c3aed;
+      }
+      .version-badge {
+        display: inline-block;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 12px;
+        background: rgba(124, 58, 237, 0.12);
+        color: #7c3aed;
+        vertical-align: middle;
+        margin-left: 6px;
+      }
+      .links {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .links a {
+        color: var(--page-muted);
+        text-decoration: none;
+        font-size: 0.875rem;
+      }
+      .links a:hover {
+        color: var(--page-fg);
+      }
+      .tagline {
+        color: var(--page-muted);
+        font-size: 0.95rem;
+        margin: 0 0 24px;
       }
       h2 {
         font-size: 1.1rem;
         margin-top: 2rem;
+        margin-bottom: 0.5rem;
       }
       .hint {
-        color: #888;
+        color: var(--page-muted);
+        font-size: 0.85rem;
+        margin: 0 0 8px;
+      }
+      /* Theme switcher */
+      .theme-switcher {
+        display: inline-flex;
+        border: 1px solid var(--page-border);
+        border-radius: 8px;
+        overflow: hidden;
         font-size: 0.85rem;
       }
+      .theme-switcher button {
+        background: transparent;
+        border: none;
+        padding: 4px 12px;
+        cursor: pointer;
+        color: var(--page-fg);
+        font-size: inherit;
+        font-family: inherit;
+      }
+      .theme-switcher button.active {
+        background: rgba(124, 58, 237, 0.15);
+        color: #7c3aed;
+        font-weight: 600;
+      }
+      /* Mirror */
       #mirror {
-        background: #f6f8fa;
-        border: 1px solid #ddd;
+        background: rgba(128, 128, 128, 0.08);
+        border: 1px solid var(--page-border);
         border-radius: 8px;
         padding: 12px 16px;
         font-family: ui-monospace, monospace;
@@ -32,34 +130,82 @@
         white-space: pre-wrap;
         word-break: break-word;
         min-height: 3em;
+        color: var(--page-muted);
+      }
+      /* Ensure editors have some margin */
+      .typemd {
+        margin-bottom: 8px;
+      }
+      footer {
+        margin-top: 48px;
+        padding-top: 24px;
+        border-top: 1px solid var(--page-border);
+        text-align: center;
+        color: var(--page-muted);
+        font-size: 0.85rem;
       }
     </style>
   </head>
   <body>
-    <h1>TYPEmd Playground</h1>
-    <p class="hint">
-      Phase 2 — tokenized rendering with position-map-backed cursor survival. Raw markdown only (no
-      decorations yet).
-    </p>
+    <div class="container">
+      <header>
+        <h1>
+          TYPE<span class="accent">md</span><span class="version-badge" id="version">v0.1.0</span>
+        </h1>
+        <div class="links">
+          <div class="theme-switcher" id="theme-switcher">
+            <button data-theme="light" class="active">Light</button>
+            <button data-theme="dark">Dark</button>
+            <button data-theme="auto">Auto</button>
+          </div>
+          <a href="https://github.com/vlyth/TYPEmd" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </header>
 
-    <h2>From a &lt;textarea&gt;</h2>
-    <textarea id="note">
-# Hello world
+      <p class="tagline">
+        A from-scratch, framework-agnostic JS library for building live, Obsidian-style markdown
+        editors. Type below and watch it render inline.
+      </p>
 
-Type **here** and watch it render.
+      <h2>WYSIWYG mode (toolbar + context menu)</h2>
+      <p class="hint">
+        For users unfamiliar with markdown — raw syntax is always hidden. Use the toolbar or
+        right-click for formatting. No <code>*</code> or <code>#</code> visible.
+      </p>
+      <div id="wysiwyg"></div>
 
-- item one
-- item two
+      <h2>Live editor (Obsidian-style)</h2>
+      <p class="hint">
+        From a &lt;textarea&gt; — raw syntax reveals on focus. Original textarea stays synced.
+      </p>
+      <textarea id="note" placeholder="# Start typing..."></textarea>
 
-```js
-console.log('hi')
-```</textarea>
+      <h2>Event-driven &lt;div&gt; editor</h2>
+      <p class="hint">
+        Uses <code>on()</code> events. Open the console to see change/focus/blur logs.
+      </p>
+      <div id="editor"></div>
 
-    <h2>From a &lt;div&gt;</h2>
-    <div id="editor"></div>
+      <h2>Read-only</h2>
+      <p class="hint"><code>readOnly: true</code> — display only, no editing.</p>
+      <div id="readonly"></div>
 
-    <h2>Live source text (single source of truth)</h2>
-    <pre id="mirror"></pre>
+      <h2>Live source text (single source of truth)</h2>
+      <p class="hint">The raw markdown string — always matches what's rendered above.</p>
+      <pre id="mirror"></pre>
+
+      <footer>
+        TYPEmd is MIT licensed. See the
+        <a href="https://github.com/vlyth/TYPEmd" target="_blank" rel="noopener">source</a>
+        and
+        <a
+          href="https://github.com/vlyth/TYPEmd/blob/main/docs/SPEC.md"
+          target="_blank"
+          rel="noopener"
+          >spec</a
+        >.
+      </footer>
+    </div>
 
     <script type="module" src="./main.ts"></script>
   </body>

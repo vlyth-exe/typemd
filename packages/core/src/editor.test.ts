@@ -800,4 +800,386 @@ describe('Typemd', () => {
       editor.destroy()
     })
   })
+
+  // --- Phase 6: Public API & <textarea> Mounting ------------------------
+
+  describe('on() / off() event API', () => {
+    it('on("change", cb) fires when text changes', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      let last = ''
+      editor.on('change', (md: string) => {
+        last = md
+      })
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'hello',
+          cancelable: true,
+        }),
+      )
+
+      expect(last).toBe('hello')
+      editor.destroy()
+    })
+
+    it('on() returns an unsubscribe function', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      let count = 0
+      const unsub = editor.on('change', () => {
+        count++
+      })
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'a',
+          cancelable: true,
+        }),
+      )
+      expect(count).toBe(1)
+
+      unsub()
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'b',
+          cancelable: true,
+        }),
+      )
+      expect(count).toBe(1)
+      editor.destroy()
+    })
+
+    it('off() removes a listener', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      let count = 0
+      const cb = () => {
+        count++
+      }
+      editor.on('change', cb)
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'a',
+          cancelable: true,
+        }),
+      )
+      expect(count).toBe(1)
+
+      editor.off('change', cb)
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'b',
+          cancelable: true,
+        }),
+      )
+      expect(count).toBe(1)
+      editor.destroy()
+    })
+
+    it('multiple listeners on the same event all fire', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      let a = 0
+      let b = 0
+      editor.on('change', () => {
+        a++
+      })
+      editor.on('change', () => {
+        b++
+      })
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'x',
+          cancelable: true,
+        }),
+      )
+
+      expect(a).toBe(1)
+      expect(b).toBe(1)
+      editor.destroy()
+    })
+
+    it('option callback and on() listener coexist', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+
+      let optionCount = 0
+      let listenerCount = 0
+      const editor = new Typemd(host, {
+        initialValue: '',
+        onChange: () => {
+          optionCount++
+        },
+      })
+      editor.on('change', () => {
+        listenerCount++
+      })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'x',
+          cancelable: true,
+        }),
+      )
+
+      expect(optionCount).toBe(1)
+      expect(listenerCount).toBe(1)
+      editor.destroy()
+    })
+
+    it('on("focus", cb) fires on focus', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+
+      let focused = false
+      editor.on('focus', () => {
+        focused = true
+      })
+
+      host.querySelector('.typemd')!.dispatchEvent(new Event('focus'))
+
+      expect(focused).toBe(true)
+      editor.destroy()
+    })
+
+    it('on("blur", cb) fires on blur', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+
+      let blurred = false
+      editor.on('blur', () => {
+        blurred = true
+      })
+
+      const el = host.querySelector('.typemd') as HTMLElement
+      el.dispatchEvent(new Event('focus'))
+      el.dispatchEvent(new Event('blur'))
+
+      expect(blurred).toBe(true)
+      editor.destroy()
+    })
+
+    it('on("selectionChange", cb) fires on selection change', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello' })
+      const el = host.querySelector('.typemd') as HTMLElement
+      el.dispatchEvent(new Event('focus'))
+
+      let received: { anchor: number; head: number } | null = null
+      editor.on('selectionChange', (sel) => {
+        received = sel
+      })
+
+      // Set DOM selection directly so this.selection stays at its
+      // post-focus value (5), giving onSelectionChange a real diff to detect.
+      const para = host.querySelector('[data-block="paragraph"]') as HTMLElement
+      const textNode = para.firstChild as Text
+      const sel = window.getSelection()!
+      sel.removeAllRanges()
+      sel.collapse(textNode, 2)
+
+      document.dispatchEvent(new Event('selectionchange'))
+
+      expect(received).not.toBeNull()
+      expect(received!.anchor).toBe(2)
+      editor.destroy()
+    })
+  })
+
+  describe('placeholder', () => {
+    it('shows placeholder attribute when text is empty', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '', placeholder: 'Type here...' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      expect(el.hasAttribute('data-placeholder')).toBe(true)
+      expect(el.getAttribute('data-placeholder')).toBe('Type here...')
+      expect(el.hasAttribute('data-empty')).toBe(true)
+
+      editor.destroy()
+    })
+
+    it('hides placeholder when text is non-empty', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello', placeholder: 'Type here...' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      expect(el.hasAttribute('data-empty')).toBe(false)
+
+      editor.destroy()
+    })
+
+    it('toggles placeholder when text becomes empty again', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '', placeholder: 'Type here...' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      expect(el.hasAttribute('data-empty')).toBe(true)
+
+      editor.setValue('hello')
+      expect(el.hasAttribute('data-empty')).toBe(false)
+
+      editor.setValue('')
+      expect(el.hasAttribute('data-empty')).toBe(true)
+
+      editor.destroy()
+    })
+
+    it('does not set data-placeholder when option is absent', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: '' })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      expect(el.hasAttribute('data-placeholder')).toBe(false)
+
+      editor.destroy()
+    })
+  })
+
+  describe('Typemd.version', () => {
+    it('returns a version string', () => {
+      expect(typeof Typemd.version).toBe('string')
+      expect(Typemd.version).toMatch(/^\d+\.\d+\.\d+/)
+    })
+  })
+
+  describe('setValue with silent option', () => {
+    it('fires onChange by default', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+
+      let last = ''
+      const editor = new Typemd(host, { initialValue: '' })
+      editor.on('change', (md: string) => {
+        last = md
+      })
+
+      editor.setValue('new content')
+
+      expect(last).toBe('new content')
+      editor.destroy()
+    })
+
+    it('does not fire onChange when silent: true', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+
+      let count = 0
+      const editor = new Typemd(host, { initialValue: '' })
+      editor.on('change', () => {
+        count++
+      })
+
+      editor.setValue('new content', { silent: true })
+
+      expect(count).toBe(0)
+      expect(editor.getValue()).toBe('new content')
+      editor.destroy()
+    })
+
+    it('always syncs textarea even when silent', () => {
+      const textarea = document.createElement('textarea')
+      textarea.value = ''
+      document.body.appendChild(textarea)
+
+      const editor = Typemd.mount(textarea, { initialValue: '' })
+
+      editor.setValue('synced', { silent: true })
+
+      expect(textarea.value).toBe('synced')
+      editor.destroy()
+    })
+  })
+
+  describe('readOnly mode', () => {
+    it('prevents input when readOnly is true', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello', readOnly: true })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      el.dispatchEvent(
+        new InputEvent('beforeinput', {
+          inputType: 'insertText',
+          data: 'x',
+          cancelable: true,
+        }),
+      )
+
+      expect(editor.getValue()).toBe('hello')
+      editor.destroy()
+    })
+
+    it('sets contentEditable to false', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+      const editor = new Typemd(host, { initialValue: 'hello', readOnly: true })
+      const el = host.querySelector('.typemd') as HTMLElement
+
+      expect(el.contentEditable).toBe('false')
+      editor.destroy()
+    })
+  })
+
+  describe('destroy() restores original element', () => {
+    it('restores textarea visibility after destroy', () => {
+      const textarea = document.createElement('textarea')
+      textarea.value = 'original'
+      document.body.appendChild(textarea)
+
+      const editor = Typemd.mount(textarea, {})
+
+      expect(textarea.hidden).toBe(true)
+
+      editor.destroy()
+
+      expect(textarea.hidden).toBe(false)
+      expect(textarea.value).toBe('original')
+    })
+
+    it('removes the editor DOM after destroy', () => {
+      const host = document.createElement('div')
+      document.body.appendChild(host)
+
+      const editor = new Typemd(host, { initialValue: 'hello' })
+
+      expect(host.querySelector('.typemd')).toBeTruthy()
+
+      editor.destroy()
+
+      expect(host.querySelector('.typemd')).toBeNull()
+    })
+  })
 })

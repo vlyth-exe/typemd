@@ -79,6 +79,11 @@ export function toggleItalic(text: string, sel: EditorSelection): EditResult {
   return toggleFormat(text, sel, '*')
 }
 
+/** Toggle `` ` `` around the selection (inline code). */
+export function toggleCode(text: string, sel: EditorSelection): EditResult {
+  return toggleFormat(text, sel, '`')
+}
+
 /**
  * Insert a markdown link (Cmd/Ctrl+K).
  *
